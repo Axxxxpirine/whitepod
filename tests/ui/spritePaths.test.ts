@@ -22,11 +22,17 @@ describe('RTS sprite manifest', () => {
       const type = getAllBuildingTypes().find((entry) => entry.id === typeId);
       expect(type, `Unknown building sprite type ${typeId}`).toBeDefined();
       expect(spec.footprint).toEqual(type!.footprint);
-      const overhead = ['extractor_basic', 'extractor_mk2', 'converter_basic'].includes(typeId);
-      expect(spec.anchor).toBe(overhead ? 'center' : 'bottom-center');
-      if (overhead) expect(spec.displayHeightTiles).toBe(type!.footprint.h);
-      expect(spec.displayHeightTiles).toBeGreaterThanOrEqual(type!.footprint.h);
+      expect(spec.anchor).toBe('center');
+      expect(spec.displayHeightTiles).toBe(type!.footprint.h);
       expect(spec.path).toMatch(/^sprites\/rts\/buildings\/.+\.png$/);
+    }
+  });
+
+  it('gives the lander, fuel cell and splitter their own artwork', () => {
+    const pairs = [['hub_lander', 'storage_basic'], ['fuel_cell', 'battery_basic'], ['splitter_basic', 'merger_basic']];
+    for (const [building, previous] of pairs) {
+      expect(BUILDING_SPRITE_SPECS.get(building)?.path).toBeDefined();
+      expect(BUILDING_SPRITE_SPECS.get(building)?.path).not.toBe(BUILDING_SPRITE_SPECS.get(previous)?.path);
     }
   });
 

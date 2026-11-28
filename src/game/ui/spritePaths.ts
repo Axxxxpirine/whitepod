@@ -1,4 +1,5 @@
 import {
+  getBuildingType,
   BATTERY_BASIC_BUILDING_TYPE_ID,
   CONVERTER_BUILDING_TYPE_ID,
   EXTRACTOR_BUILDING_TYPE_ID,
@@ -25,138 +26,31 @@ export interface SpriteAssetSpec {
   readonly kind: SpriteAssetKind;
 }
 
-/**
- * RTS hybrid sprite manifest.
- *
- * The gameplay catalog owns placement rules and ports. This manifest only owns
- * visual presentation: generated asset path, anchor, and display height.
- */
+function buildingSprite(typeId: BuildingTypeId, name = typeId): [BuildingTypeId, SpriteAssetSpec] {
+  const type = getBuildingType(typeId);
+  if (!type) throw new Error(`Unknown building sprite: ${typeId}`);
+  return [typeId, {
+    path: `sprites/rts/buildings/top-down/${name}.png`,
+    footprint: type.footprint,
+    displayHeightTiles: type.footprint.h,
+    anchor: 'center',
+    kind: 'generated',
+  }];
+}
+
 export const BUILDING_SPRITE_SPECS: ReadonlyMap<BuildingTypeId, SpriteAssetSpec> = new Map([
-  [
-    EXTRACTOR_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/top-down/extractor.png',
-      footprint: { w: 1, h: 1 },
-      displayHeightTiles: 1,
-      anchor: 'center',
-      kind: 'generated',
-    },
-  ],
-  [
-    // Same art as the extractor, tinted by the renderer until its own sprite (0.4).
-    EXTRACTOR_MK2_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/top-down/extractor.png',
-      footprint: { w: 1, h: 1 },
-      displayHeightTiles: 1,
-      anchor: 'center',
-      kind: 'generated',
-    },
-  ],
-  [
-    STORAGE_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/storage.png',
-      footprint: { w: 3, h: 3 },
-      displayHeightTiles: 3.2,
-      anchor: 'bottom-center',
-      kind: 'generated',
-    },
-  ],
-  [
-    // Placeholder: the storage maquette scaled to the hub footprint until the
-    // 0.4 art pass gives the lander its own sprite.
-    HUB_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/storage.png',
-      footprint: { w: 5, h: 5 },
-      displayHeightTiles: 5.4,
-      anchor: 'bottom-center',
-      kind: 'generated',
-    },
-  ],
-  [
-    SOLAR_PANEL_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/solar_panel.png',
-      footprint: { w: 1, h: 1 },
-      displayHeightTiles: 1.25,
-      anchor: 'bottom-center',
-      kind: 'generated',
-    },
-  ],
-  [
-    BATTERY_BASIC_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/battery.png',
-      footprint: { w: 2, h: 2 },
-      displayHeightTiles: 2.25,
-      anchor: 'bottom-center',
-      kind: 'generated',
-    },
-  ],
-  [
-    // Same art as the battery, tinted by the renderer until its own sprite (0.4).
-    FUEL_CELL_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/battery.png',
-      footprint: { w: 2, h: 2 },
-      displayHeightTiles: 2.25,
-      anchor: 'bottom-center',
-      kind: 'generated',
-    },
-  ],
-  [
-    MERGER_BASIC_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/merger.png',
-      footprint: { w: 1, h: 1 },
-      displayHeightTiles: 1.35,
-      anchor: 'bottom-center',
-      kind: 'generated',
-    },
-  ],
-  [
-    // No dedicated art yet (sprite pass in 0.4): the merger's cross reads as a junction too.
-    SPLITTER_BASIC_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/merger.png',
-      footprint: { w: 1, h: 1 },
-      displayHeightTiles: 1.35,
-      anchor: 'bottom-center',
-      kind: 'generated',
-    },
-  ],
-  [
-    WATCHTOWER_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/watchtower.png',
-      footprint: { w: 2, h: 2 },
-      displayHeightTiles: 3.45,
-      anchor: 'bottom-center',
-      kind: 'generated',
-    },
-  ],
-  [
-    CONVERTER_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/top-down/converter.png',
-      footprint: { w: 3, h: 3 },
-      displayHeightTiles: 3,
-      anchor: 'center',
-      kind: 'generated',
-    },
-  ],
-  [
-    SYNTHESIZER_BUILDING_TYPE_ID,
-    {
-      path: 'sprites/rts/buildings/synthesizer.png',
-      footprint: { w: 4, h: 4 },
-      displayHeightTiles: 4.2,
-      anchor: 'bottom-center',
-      kind: 'generated',
-    },
-  ],
+  buildingSprite(EXTRACTOR_BUILDING_TYPE_ID, 'extractor'),
+  buildingSprite(EXTRACTOR_MK2_BUILDING_TYPE_ID, 'extractor'),
+  buildingSprite(CONVERTER_BUILDING_TYPE_ID, 'converter'),
+  buildingSprite(STORAGE_BUILDING_TYPE_ID),
+  buildingSprite(HUB_BUILDING_TYPE_ID),
+  buildingSprite(SOLAR_PANEL_BUILDING_TYPE_ID),
+  buildingSprite(BATTERY_BASIC_BUILDING_TYPE_ID),
+  buildingSprite(FUEL_CELL_BUILDING_TYPE_ID),
+  buildingSprite(MERGER_BASIC_BUILDING_TYPE_ID),
+  buildingSprite(SPLITTER_BASIC_BUILDING_TYPE_ID),
+  buildingSprite(WATCHTOWER_BUILDING_TYPE_ID),
+  buildingSprite(SYNTHESIZER_BUILDING_TYPE_ID),
 ]);
 
 export const BUILDING_SPRITE_PATHS: ReadonlyMap<BuildingTypeId, string> = new Map(
@@ -176,7 +70,6 @@ export const RESOURCE_SPRITE_SPECS: ReadonlyMap<ResourceTypeValue, SpriteAssetSp
   [ResourceType.CarbonDioxide, resourceSpec('carbon_dioxide')],
   [ResourceType.Ammonia, resourceSpec('ammonia')],
   [ResourceType.CeramicPlates, resourceSpec('ceramic_plates')],
-  // Interim art (0.4 sprite pass): the regolith pile turned to graphite.
   [ResourceType.Carbon, resourceSpec('carbon')],
 ]);
 
@@ -205,7 +98,7 @@ export function getResourceSpriteSpec(type: ResourceTypeValue): SpriteAssetSpec 
 
 function resourceSpec(name: string): SpriteAssetSpec {
   return {
-    path: `sprites/rts/resources/${name}.png`,
+    path: `sprites/rts/resources/top-down/${name}.png`,
     footprint: { w: 1, h: 1 },
     displayHeightTiles: 1,
     anchor: 'center',
@@ -215,9 +108,9 @@ function resourceSpec(name: string): SpriteAssetSpec {
 
 function terrainSpec(name: string): SpriteAssetSpec {
   return {
-    path: `sprites/rts/terrain/${name}.png`,
-    footprint: { w: 2, h: 1 },
-    displayHeightTiles: 1,
+    path: `sprites/rts/terrain/top-down/${name}.png`,
+    footprint: { w: 2, h: 2 },
+    displayHeightTiles: 2,
     anchor: 'center',
     kind: 'generated',
   };

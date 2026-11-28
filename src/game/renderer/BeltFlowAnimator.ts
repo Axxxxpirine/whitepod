@@ -9,7 +9,7 @@ import { Direction, PortKind, type Building, type BuildingId, type ResourceType 
 import { getResourceTexture } from './TileSprite';
 import { BELT_INSET } from './BeltRenderer';
 
-const ITEM_SIZE = Math.round(TILE_SIZE * 0.52);
+const ITEM_SIZE = Math.round(TILE_SIZE * 0.36);
 const SPEED_TILES_PER_MS = 1 / 1000;
 const MAX_VISUAL_SPRITES_PER_COMPONENT = 24;
 const KEY_SPACE_PER_COMPONENT = 64;

@@ -9,8 +9,7 @@ import { forEachTileEntering } from './visibleTiles';
 
 type TerrainDecalKey = keyof typeof TERRAIN_DECAL_SPECS;
 
-const DECAL_WIDTH = TILE_SIZE * 2.2;
-const DECAL_HEIGHT = TILE_SIZE * 1.45;
+const DECAL_SIZE = TILE_SIZE * 2;
 const DECAL_ALPHA = 0.48;
 const CULL_STRIDE = 4;
 
@@ -89,6 +88,8 @@ export class TerrainDecalRenderer {
 
       const sprite = this.acquireSprite();
       sprite.texture = texture;
+      sprite.width = DECAL_SIZE;
+      sprite.height = DECAL_SIZE;
       sprite.x = tx * TILE_SIZE + TILE_SIZE / 2;
       sprite.y = ty * TILE_SIZE + TILE_SIZE / 2;
       sprite.rotation = (hashTile(tx, ty, 41) - 0.5) * 0.18;
@@ -103,8 +104,6 @@ export class TerrainDecalRenderer {
   private acquireSprite(): Sprite {
     const sprite = this.spritePool.pop() ?? new Sprite();
     sprite.anchor.set(0.5, 0.5);
-    sprite.width = DECAL_WIDTH;
-    sprite.height = DECAL_HEIGHT;
     sprite.visible = true;
     return sprite;
   }

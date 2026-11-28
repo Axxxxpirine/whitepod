@@ -9,7 +9,7 @@ import { PIXI } from '@/design/tokens';
 
 export const BELT_INSET = 0;
 const BELT_PATH = PIXI.border;
-const BELT_RAIL = PIXI.surface2;
+const BELT_RAIL = PIXI.inkMuted;
 const BELT_DATA_LINE = PIXI.accent;
 /** Fast belts: the accent line instead of the neutral one, same geometry. */
 const BELT_FAST_PATH = PIXI.accent;
@@ -91,7 +91,7 @@ export class BeltRenderer {
       .moveTo(inPoint.x, inPoint.y)
       .lineTo(center.x, center.y)
       .lineTo(outPoint.x, outPoint.y)
-      .stroke({ color: BELT_RAIL, width: 8, alpha: 0.72 });
+      .stroke({ color: BELT_RAIL, width: 9, alpha: 0.68 });
 
     this.graphics
       .moveTo(inPoint.x, inPoint.y)
@@ -99,8 +99,8 @@ export class BeltRenderer {
       .lineTo(outPoint.x, outPoint.y)
       .stroke({
         color: saturated ? BELT_SATURATED : beltTierOf(building.typeId) === 'fast' ? BELT_FAST_PATH : BELT_PATH,
-        width: 3,
-        alpha: 0.86,
+        width: 6,
+        alpha: 1,
       });
 
     this.graphics
@@ -108,6 +108,18 @@ export class BeltRenderer {
       .lineTo(center.x, center.y)
       .lineTo(outPoint.x, outPoint.y)
       .stroke({ color: BELT_DATA_LINE, width: 1, alpha: 0.2 });
+
+    // Transverse slats follow each half of a corner independently.
+    for (const edge of [inPoint, outPoint]) {
+      const dx = (edge.x - center.x) / (TILE_SIZE / 2);
+      const dy = (edge.y - center.y) / (TILE_SIZE / 2);
+      for (const distance of [4, 12]) {
+        const x = center.x + dx * distance;
+        const y = center.y + dy * distance;
+        this.graphics.moveTo(x - dy * 2, y + dx * 2).lineTo(x + dy * 2, y - dx * 2);
+      }
+    }
+    this.graphics.stroke({ color: PIXI.inkMuted, width: 1, alpha: 0.7 });
   }
 
   private edgePoint(baseX: number, baseY: number, side: Direction): TileCoord {

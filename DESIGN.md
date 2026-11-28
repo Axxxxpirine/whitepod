@@ -1,7 +1,7 @@
 # Design System — Whitepod
 
 **Direction name:** Architect's Drawing Board
-**World asset extension:** RTS Field Model
+**World asset extension:** overhead lunar industry
 **Approved:** 2026-04-16 (variant A, Stitch project `7790137728698909132`)
 **Mockup reference:** `~/.gstack/projects/Axxxxpirine-whitepod/designs/design-system-20260416-011614/variant-A-hud.png`
 
@@ -15,7 +15,7 @@
 ## Aesthetic direction
 
 - **Direction:** Architect's Drawing Board — technical blueprint aesthetic on a dark matte graphite surface.
-- **World asset extension:** RTS Field Model — orthographic 3/4 industrial maquettes from a south-east camera, with gameplay remaining on the rectangular tile grid.
+- **World asset extension:** industrial machines seen directly from above, aligned with the rectangular gameplay grid.
 - **Decoration level:** intentional. Hairline 1px rules, ghosted tile grids, subtle grain allowed on panels. Never expressive.
 - **Mood:** Dieter Rams + Teenage Engineering manual + ArchDaily dark mode. Calm, precise, confidently typographic. The world animates; the UI stays still.
 - **References:** Braun product design, Teenage Engineering OP-1 manual, Figma dark mode, architectural drawing conventions, Dyson Sphere Program's diagrammatic moments (not Satisfactory's gloss).
@@ -110,11 +110,11 @@ The approved HUD includes:
 - Right panel: `BELT FLOW` (Newsreader small-caps), mono rate table with cyan flow dots, muted rows for zero.
 - Bottom hotbar: centered, 10 slots, hairline borders, active slot cyan ring, numeric `01-10` labels.
 - Bottom-left chip: `BUILD: BELT` in Space Grotesk small-caps on cyan 10%-tint surface with cyan 1px border.
-- Play field: dark graphite tiles with faint hairline grid, top-down extractors and converters centred on their gameplay footprints. Other buildings use bottom-anchored 3/4 sprites.
+- Play field: dark graphite tiles with faint hairline grid, top-down industrial buildings centred on their gameplay footprints.
 
-## World asset direction — RTS Field Model
+## World asset direction — overhead lunar industry
 
-**Camera language:** The extractor family and converter use a straight overhead view. Each occupies its full square footprint and turns with its ports in 90° steps. Other buildings use orthographic 3/4 from the south-east, roughly 55-60 degree pitch. This is a visual model only: the gameplay grid, picking, coordinates, ports, and API remain rectangular 2D.
+**Camera language:** Straight overhead. The catalog determines the machine footprint and the position and orientation of each belt socket. Building sprites turn with their ports in quarter turns. Resource silhouettes read at belt, deposit and inventory sizes. Terrain decals have transparent edges and use the same scale on both axes.
 
 **Asset generation:** building, resource, and terrain decal bitmaps may be generated through Codex image generation / ChatGPT Image 2. Use flat chroma-key backgrounds for source images, remove the key to RGBA PNG locally, and keep source sheets under `public/sprites/rts/sources/` when they document the pipeline.
 
@@ -122,7 +122,7 @@ The approved HUD includes:
 
 **Sprite contract:** generated building sprites live under `public/sprites/rts/buildings/`, resource sprites under `public/sprites/rts/resources/`, and terrain decals under `public/sprites/rts/terrain/`. The TypeScript sprite manifest is the source of truth for path, footprint, anchor, display height, and generated/procedural status.
 
-**Implementation constraint:** the building catalog remains the source of truth for gameplay footprint and ports. The sprite manifest can make a building visually taller, but it cannot change placement, pathfinding, energy links, or belt connectivity.
+**Implementation constraint:** the building catalog remains the source of truth for gameplay footprint and ports. The sprite fills its catalog footprint. Inputs have cyan guides and outputs have ivory guides.
 
 ## Decisions log
 
@@ -141,6 +141,7 @@ The approved HUD includes:
 | 2026-11-23 | Variant mark in the toolbar | A variant that shares the art of its slot (extractor mk2, fuel cell, splitter, fast belt) shows an 11px cyan line icon in the slot's lower-left corner while it is in hand, until each has art of its own. |
 | 2026-11-23 | Dev tools stay visible in every mode | Time slider, ×20 speed, scenario generator, console and bots remain available to all players, campaign included. Decided by Joey when asked (the alternatives were a settings toggle, hiding them in campaign, or dev builds only). |
 | 2026-11-28 | Use overhead art for extractors and converters | Joey approved the ivory drill collar and the ceramic vessel with a side radiator. Belt openings meet the middle of each connected face and turn with the machine. |
+| 2026-11-28 | Extend overhead art across the playfield | Joey requested the full visual set in the approved machine style. Distinct silhouettes identify buildings and materials, with belt ports aligned to the gameplay grid. |
 
 ---
 
