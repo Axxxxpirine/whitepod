@@ -14,7 +14,6 @@ import {
   FUEL_CELL_BUILDING_TYPE_ID,
   getBuildingType,
   isBeltTypeId,
-  isExtractorTypeId,
 } from '../data/buildingCatalog';
 import type { GameEngine } from '../engine/GameEngine';
 import type { Building, PowerState } from '../types';
@@ -43,7 +42,6 @@ const BUILDING_TINTS: Record<string, number> = {
   [SYNTHESIZER_BUILDING_TYPE_ID]: PIXI.accentWarm,
 };
 const DEFAULT_BUILDING_ALPHA = 0.95;
-const EXTRACTOR_BUILDING_ALPHA = 0.52;
 
 const POWER_INDICATOR_COLORS: Record<Exclude<PowerState, 'neutral'>, number> = {
   powered: PIXI.ok,
@@ -161,7 +159,15 @@ export class BuildingRenderer {
 
       const buildingTexture = getBuildingTexture(building.typeId);
       sprite.texture = buildingTexture ?? Texture.WHITE;
-      if (spriteSpec?.anchor === 'bottom-center') {
+      const overhead = spriteSpec?.anchor === 'center';
+      // Pooled sprites can move between overhead and three-quarter buildings.
+      sprite.angle = overhead ? building.rotation * 90 : 0;
+      if (overhead) {
+        sprite.anchor.set(0.5);
+        sprite.position.set(baselineX, (building.origin.y + type.footprint.h / 2) * TILE_SIZE);
+        sprite.width = type.footprint.w * TILE_SIZE;
+        sprite.height = type.footprint.h * TILE_SIZE;
+      } else if (spriteSpec?.anchor === 'bottom-center') {
         const displayHeight = spriteSpec.displayHeightTiles * TILE_SIZE;
         sprite.anchor.set(0.5, 1);
         sprite.x = baselineX;
@@ -177,12 +183,12 @@ export class BuildingRenderer {
       }
       sprite.zIndex = zIndex;
       sprite.tint = buildingTexture ? (SPRITE_TINTS[building.typeId] ?? 0xffffff) : (BUILDING_TINTS[building.typeId] ?? PIXI.ink);
-      sprite.alpha =
-        isExtractorTypeId(building.typeId) ? EXTRACTOR_BUILDING_ALPHA : DEFAULT_BUILDING_ALPHA;
+      sprite.alpha = DEFAULT_BUILDING_ALPHA;
       sprite.visible = true;
-      this.renderShadow(building.id, building, zIndex);
+      if (overhead) this.releaseShadow(building.id);
+      else this.renderShadow(building.id, building, zIndex);
 
-      if (type.ports.length === 0) {
+      if (type.ports.length === 0 || (overhead && buildingTexture)) {
         this.releasePortMarker(building.id);
       } else {
         let portMarker = this.activePortMarkers.get(building.id);

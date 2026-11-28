@@ -29,16 +29,16 @@ export interface SpriteAssetSpec {
  * RTS hybrid sprite manifest.
  *
  * The gameplay catalog owns placement rules and ports. This manifest only owns
- * visual presentation: generated asset path, bottom anchor, and display height.
+ * visual presentation: generated asset path, anchor, and display height.
  */
 export const BUILDING_SPRITE_SPECS: ReadonlyMap<BuildingTypeId, SpriteAssetSpec> = new Map([
   [
     EXTRACTOR_BUILDING_TYPE_ID,
     {
-      path: 'sprites/rts/buildings/extractor.png',
+      path: 'sprites/rts/buildings/top-down/extractor.png',
       footprint: { w: 1, h: 1 },
-      displayHeightTiles: 1.7,
-      anchor: 'bottom-center',
+      displayHeightTiles: 1,
+      anchor: 'center',
       kind: 'generated',
     },
   ],
@@ -46,10 +46,10 @@ export const BUILDING_SPRITE_SPECS: ReadonlyMap<BuildingTypeId, SpriteAssetSpec>
     // Same art as the extractor, tinted by the renderer until its own sprite (0.4).
     EXTRACTOR_MK2_BUILDING_TYPE_ID,
     {
-      path: 'sprites/rts/buildings/extractor.png',
+      path: 'sprites/rts/buildings/top-down/extractor.png',
       footprint: { w: 1, h: 1 },
-      displayHeightTiles: 1.7,
-      anchor: 'bottom-center',
+      displayHeightTiles: 1,
+      anchor: 'center',
       kind: 'generated',
     },
   ],
@@ -140,10 +140,10 @@ export const BUILDING_SPRITE_SPECS: ReadonlyMap<BuildingTypeId, SpriteAssetSpec>
   [
     CONVERTER_BUILDING_TYPE_ID,
     {
-      path: 'sprites/rts/buildings/converter.png',
+      path: 'sprites/rts/buildings/top-down/converter.png',
       footprint: { w: 3, h: 3 },
-      displayHeightTiles: 3.35,
-      anchor: 'bottom-center',
+      displayHeightTiles: 3,
+      anchor: 'center',
       kind: 'generated',
     },
   ],

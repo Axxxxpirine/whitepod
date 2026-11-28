@@ -110,11 +110,11 @@ The approved HUD includes:
 - Right panel: `BELT FLOW` (Newsreader small-caps), mono rate table with cyan flow dots, muted rows for zero.
 - Bottom hotbar: centered, 10 slots, hairline borders, active slot cyan ring, numeric `01-10` labels.
 - Bottom-left chip: `BUILD: BELT` in Space Grotesk small-caps on cyan 10%-tint surface with cyan 1px border.
-- Play field: dark graphite tiles with faint hairline grid, buildings as 3/4 RTS-hybrid sprites anchored to the bottom-center of their gameplay footprint.
+- Play field: dark graphite tiles with faint hairline grid, top-down extractors and converters centred on their gameplay footprints. Other buildings use bottom-anchored 3/4 sprites.
 
 ## World asset direction — RTS Field Model
 
-**Camera language:** orthographic 3/4 from the south-east, roughly 55-60 degree pitch. This is a visual model only: the gameplay grid, picking, coordinates, ports, and API remain rectangular 2D.
+**Camera language:** The extractor family and converter use a straight overhead view. Each occupies its full square footprint and turns with its ports in 90° steps. Other buildings use orthographic 3/4 from the south-east, roughly 55-60 degree pitch. This is a visual model only: the gameplay grid, picking, coordinates, ports, and API remain rectangular 2D.
 
 **Asset generation:** building, resource, and terrain decal bitmaps may be generated through Codex image generation / ChatGPT Image 2. Use flat chroma-key backgrounds for source images, remove the key to RGBA PNG locally, and keep source sheets under `public/sprites/rts/sources/` when they document the pipeline.
 
@@ -140,6 +140,7 @@ The approved HUD includes:
 | 2026-11-23 | Building tool stays in hand after a placement; Delete removes the selection | Buildings are placed in series like belts and links, until Escape. Approved by Joey. Delete and Backspace do what the trash button of the selected building's panel does. |
 | 2026-11-23 | Variant mark in the toolbar | A variant that shares the art of its slot (extractor mk2, fuel cell, splitter, fast belt) shows an 11px cyan line icon in the slot's lower-left corner while it is in hand, until each has art of its own. |
 | 2026-11-23 | Dev tools stay visible in every mode | Time slider, ×20 speed, scenario generator, console and bots remain available to all players, campaign included. Decided by Joey when asked (the alternatives were a settings toggle, hiding them in campaign, or dev builds only). |
+| 2026-11-28 | Use overhead art for extractors and converters | Joey approved the ivory drill collar and the ceramic vessel with a side radiator. Belt openings meet the middle of each connected face and turn with the machine. |
 
 ---
 

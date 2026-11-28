@@ -17,12 +17,14 @@ describe('RTS sprite manifest', () => {
     expect(missing).toEqual([]);
   });
 
-  it('keeps generated building sprites bottom-anchored and footprint-scoped', () => {
+  it('matches building footprints and anchors to their art', () => {
     for (const [typeId, spec] of BUILDING_SPRITE_SPECS) {
       const type = getAllBuildingTypes().find((entry) => entry.id === typeId);
       expect(type, `Unknown building sprite type ${typeId}`).toBeDefined();
       expect(spec.footprint).toEqual(type!.footprint);
-      expect(spec.anchor).toBe('bottom-center');
+      const overhead = ['extractor_basic', 'extractor_mk2', 'converter_basic'].includes(typeId);
+      expect(spec.anchor).toBe(overhead ? 'center' : 'bottom-center');
+      if (overhead) expect(spec.displayHeightTiles).toBe(type!.footprint.h);
       expect(spec.displayHeightTiles).toBeGreaterThanOrEqual(type!.footprint.h);
       expect(spec.path).toMatch(/^sprites\/rts\/buildings\/.+\.png$/);
     }
