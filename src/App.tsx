@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { GameCanvas } from '@/components/GameCanvas';
 import { GameHUD } from '@/components/GameHUD';
 import { GameMusicController } from '@/components/GameMusicController';
@@ -11,6 +12,12 @@ function App() {
   // mounting the canvas first would create and save a sandbox world.
   const sessionStarted = useGameStore((s) => s.sessionStarted);
   const startScreenOpen = useGameStore((s) => s.startScreenOpen);
+  const effectiveUiScale = useGameStore((s) => s.effectiveUiScale);
+
+  // useUiScale (mounted in the HUD root) lowers effectiveUiScale when the window is too small.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--ui-scale', String(effectiveUiScale));
+  }, [effectiveUiScale]);
 
   return (
     <div className="relative h-screen w-screen">
