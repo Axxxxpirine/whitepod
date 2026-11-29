@@ -8,13 +8,11 @@ const hex = (s: `#${string}`) => ({
 
 export const DESIGN_TOKENS = {
   color: {
+    // Page background: canvas backdrop and the fog vignette stops.
     bg: hex('#0B0D10'),
-    surface: hex('#14171C'),
-    surface2: hex('#1C2027'),
-    border: hex('#2A3038'),
     ink: hex('#E9E4D4'),
     inkMuted: hex('#9C9786'),
-    // Mission Console roles (DESIGN.md). Legacy keys above go away in the cleanup task.
+    // Mission Console roles (DESIGN.md).
     console: hex('#1E1D1A'),
     consoleRaised: hex('#2A2925'),
     screen: hex('#0B0F0C'),
@@ -24,12 +22,7 @@ export const DESIGN_TOKENS = {
     phosphorDim: hex('#4CBF73'),
     amber: hex('#FFB547'),
     red: hex('#FF5D4D'),
-    accent: hex('#6EE7FF'),
-    accentWarm: hex('#F2B36B'),
-    ok: hex('#5EE2A0'),
-    error: hex('#FF6B6B'),
     gridTile: hex('#181A1F'),
-    gridLine: hex('#2A3038'),
   },
   // Mirrored by --font-sans in src/index.css; the Pixi bitmap fonts bake from it.
   fontFamily: { sans: '"IBM Plex Sans Condensed", ui-sans-serif, system-ui, sans-serif' },
@@ -68,6 +61,9 @@ export const DESIGN_TOKENS = {
     raised: 'inset 0 -3px 0 #151412, inset 0 0 0 1px #3D3B35',
     well: 'inset 0 0 0 1px #000, inset 0 0 18px rgba(141, 255, 176, 0.08)',
     glow: '0 0 6px rgba(141, 255, 176, 0.45)',
+    // Active build-bar slot: phosphor ring + soft glow; tool-mode indicator: phosphor ring + drop.
+    slotActive: 'inset 0 0 0 2px #8DFFB0, 0 0 12px rgba(141, 255, 176, 0.3)',
+    toolMode: '0 0 0 2px #8DFFB0, 0 8px 20px rgba(0, 0, 0, 0.45)',
     grain: 'repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px)',
   },
   // Start screen backdrop, mirrored by --texture-regolith / --fog-vignette in src/index.css. Fog stops derive from --color-bg.
@@ -89,7 +85,7 @@ export const DESIGN_TOKENS = {
     slot: 4.375,
   },
   radius: { none: 0, sm: 2, md: 4, pill: 9999 },
-  spacing: [2, 4, 8, 12, 16, 24, 32, 48, 64] as const,
+  spacing: [4, 8, 12, 16, 24, 32, 48] as const,
   motion: {
     durations: { hover: 80, tab: 100, popover: 120, panel: 160 },
     easing: {

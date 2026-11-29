@@ -2,6 +2,20 @@
 
 All notable changes to Whitepod will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- UI overhaul, "Mission Console" direction: a fully dark interface (console panels, recessed phosphor readouts, physical buttons and key caps), two font families (Share Tech Mono and IBM Plex Sans Condensed, 14 px floor), a three-level design system (tokens, `ui/` primitives, composites) and a UI size setting from 80 % to 130 %.
+- Map elements drawn as objects of the world: belts with rolling frames, ground cables with plugs, status lights on ports, unified world shadows.
+- New HUD layout: status panel, goal card, build bar with slots, tool indicator, help card, inspector anchored under the building (flips above, clamped), collapsed DEV dock with popovers, themed dialogs and toasts.
+
+### Removed
+
+- Legacy light-theme colour tokens (`surface`, `surface2`, `border`, `accent`, `accentWarm`, `ok`, `error`, `gridLine`), the Newsreader, Space Grotesk, Geist and Geist Mono fonts, the `PanelHeading` and `Chip` components and the `.label`, `.panel-title` and `data-xl` styles. The style guard test now rejects them.
+
+---
+
 ## [0.0.0.2] - 2026-04-16
 
 ### Added

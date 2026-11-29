@@ -90,6 +90,8 @@ describe('elevation', () => {
       raised: '--shadow-raised',
       well: '--shadow-well',
       glow: '--shadow-glow',
+      slotActive: '--shadow-slot-active',
+      toolMode: '--shadow-tool-mode',
       grain: '--grain-panel',
     };
     for (const [key, value] of Object.entries(DESIGN_TOKENS.elevation)) {

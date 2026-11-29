@@ -19,7 +19,7 @@ type SlotProps = {
 
 const STATE_CLASS: Record<SlotState, string> = {
   idle: 'bg-console-raised shadow-raised hover:bg-line',
-  active: 'bg-screen shadow-[inset_0_0_0_2px_var(--color-phosphor),0_0_12px_rgba(141,255,176,0.3)]',
+  active: 'bg-screen shadow-slot-active',
   locked: 'cursor-not-allowed bg-console-raised shadow-raised',
   unaffordable: 'bg-console-raised shadow-raised',
 };

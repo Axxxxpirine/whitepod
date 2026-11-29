@@ -1,6 +1,4 @@
 export { Panel } from './Panel';
-export { PanelHeading } from './PanelHeading';
-export { Chip } from './Chip';
 export { Icon } from './Icon';
 export { Screen } from './Screen';
 export { Divider } from './Divider';

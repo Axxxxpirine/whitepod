@@ -82,7 +82,7 @@ function ToolModeIndicatorView() {
     toolLabel ?? (pendingEnergyLinkSource !== null ? 'Lien en attente' : 'Tracé en attente');
 
   return (
-    <Panel className="flex flex-col gap-1.5 px-3 py-2 shadow-[0_0_0_2px_var(--color-phosphor),0_8px_20px_rgba(0,0,0,0.45)]">
+    <Panel className="flex flex-col gap-1.5 px-3 py-2 shadow-tool-mode">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 whitespace-nowrap">
         <Kicker tone="phosphor" className="before:content-none">Outil</Kicker>
         <b className="font-sans text-body font-bold uppercase text-ink">{toolName}</b>

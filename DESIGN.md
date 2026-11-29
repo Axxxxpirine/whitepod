@@ -38,8 +38,12 @@ Source of truth: `src/design/tokens.ts`, mirrored by the `@theme` block of `src/
 | `phosphor-dim` | `#4CBF73` | Pressed state, bar segment edge |
 | `amber` | `#FFB547` | Warnings: no power, input missing, belt saturated, night coming |
 | `red` | `#FF5D4D` | Blocked, errors, delete |
+| `bg` | `#0B0D10` | Page and canvas background, stops of the start screen fog (`--fog-vignette`) |
+| `gridTile` | `#181A1F` | Dry ground tile of the world |
 
-Legacy tokens (`bg`, `surface`, `surface2`, `border`, `accent`, `accentWarm`, `ok`, `error`, `gridTile`, `gridLine`) remain only until the migration of the components is finished; do not use them in new code.
+The old light-theme tokens (`surface`, `surface2`, `border`, `accent`, `accentWarm`, `ok`, `error`, `gridLine`) are gone; `src/design/styleGuard.test.ts` fails on any of their class names.
+
+**World tokens** (`DESIGN_TOKENS.world`, read by Pixi through `PIXI_WORLD`): `beltBed`, `beltRail`, `beltRailHighlight`, `beltFastTrim`, `cableSheath`, `cableHighlight` (the sheath's lit edge, a notch above `beltRailHighlight`), `plugBody`, `water` (open water tiles), `materialLight` (the cyan of the sprites' data strips, as a tint), plus the shared `shadow` (offset 3/5, blur 4, alpha 0.55) and `labelZoomMin` 0.75.
 
 **Rules.** Phosphor is the only accent and means "on / good / here". Amber and red are reserved for problems. Never two accents competing in one element. Output ports use `ink`, input ports `phosphor`.
 
@@ -47,7 +51,7 @@ Legacy tokens (`bg`, `surface`, `surface2`, `border`, `accent`, `accentWarm`, `o
 
 ## Typography
 
-Two families only, loaded from Google Fonts in `index.html`.
+Two families only (Share Tech Mono and IBM Plex Sans Condensed), loaded from Google Fonts in `index.html`. No serif, no small caps.
 
 | Role | Font | Size at 100 % |
 |---|---|---|
@@ -62,13 +66,16 @@ Two families only, loaded from Google Fonts in `index.html`.
 ## Spacing
 
 - **Base unit:** 4 px, written in `rem`.
-- **Scale:** `2 4 8 12 16 24 32 48 64`. No values between.
-- **Max panel width:** 380 px for inspectors at 100 %.
+- **Scale:** `4 8 12 16 24 32 48`. No values between.
+- **Panel widths** (`--spacing-*`, so `w-<name>` utilities, in rem): `status-panel` 23.75 (380 px), `goal` 22.75, `inspector` 21.5, `help` 15.5, `dev` 18.75, `tooltip` 21, and `slot` 4.375 (side of a build-bar slot, a square: `size-slot`).
 
 ## Shape, depth, texture, motion
 
 - **Radius:** 2 px on panels and controls; circles only for lights.
 - **Panels:** 1 px black outline, 1 px lighter inner top edge, soft drop shadow, a very faint horizontal grain on the panel surface only (never over the map).
+- **Elevation tokens** (`--shadow-*`, mirrored by `DESIGN_TOKENS.elevation`): `panel`, `raised` (buttons, slots), `well` (recessed readouts), `glow` (phosphor text), `slotActive` (active build-bar slot), `toolMode` (tool indicator ring), `--grain-panel` (the grain). No raw shadow value in a component.
+- **Backdrop tokens** (start screen): `--texture-regolith` (the terrain texture over `screen`) and `--fog-vignette` (a radial fog built from `bg`), exposed as `bg-regolith` and `bg-fog`.
+- **Layers** (`--z-*`, `z-hud` / `z-screen` / `z-dialog`): `hud` 10 < `screen` 60 < `dialog` 70; a dialog sits above every screen.
 - **Controls look physical:** buttons and slots have a 3 px darker bottom edge; key caps are drawn as keys (`Échap`, `Espace`, `WASD`, mouse buttons).
 - **Readouts** sit in recessed `screen` wells; phosphor text gets a subtle glow, kept small enough not to blur.
 - **Progress bars** are segmented phosphor on a `screen` well.
@@ -87,6 +94,7 @@ A level only uses the levels below it.
 
 - **Level 0, tokens:** `src/design/tokens.ts` and the `@theme` block of `src/index.css`: colours, type scale, spacing, radius, elevation, motion, world tokens (belt, cable, plug and shadow values read by Pixi).
 - **Level 1, primitives** (`src/components/ui/`): surfaces (`Panel`, `Screen`, `Divider`), text (`Kicker`, `Title`, `Readout`), controls (`Button`, `Key`, `Toggle`, `Slider`, `Select`, `TextInput`), status (`Light`, `StatusTag`, `ProgressBar`), build (`Slot`), overlays (`Tooltip`, `Toast`, `Dialog`), `Icon`. Components carry no raw colours, sizes or one-off styles.
+  - `Panel`: `default`, `floating`, `dev`. `Readout`: sizes `small` / `data` / `dataXl`, tones `default` / `phosphor` / `amber` / `red`. `Light`: states `ok` (phosphor, breathes), `warn` (amber, blinks), `error` (red), `off`. `Slot`: idle, active, locked, unaffordable. `ProgressBar`: tones phosphor / amber / red. `Dialog`: one modal host (`requestDialog`), above every screen.
 - **Level 2, composites** (`src/components/hud/` and screens), built only from primitives: readouts, minimap frame, goal card, build bar, tool chip, help card, inspector, dev panel, settings menu, toasts, start screen.
 - **World layer** (`src/game/renderer/`): belts, ports, cables, status lights, selection, placement preview, shadows, all from the same tokens and one shared light.
 
@@ -109,7 +117,7 @@ A level only uses the levels below it.
 ## Enforcement
 
 - `src/design/tokens.test.ts` keeps the TypeScript tokens and the CSS variables in sync and checks the 14 px type floor.
-- A further test (added with the primitives) fails if a file under `src/components/` other than the primitives holds a raw hex colour, an arbitrary pixel text size or an arbitrary colour class.
+- `src/design/styleGuard.test.ts` fails if a file under `src/components/` other than the primitives and the catalogue holds a raw hex colour, an arbitrary pixel text size or an arbitrary colour class, and, in every component file including the primitives, if it uses a legacy token class (`bg-surface`, `border-border`, `text-accent`, `text-ok`, `bg-bg`, `label`, `panel-title`...) or puts a raw `rgba(`/`rgb(`/hex colour inside an arbitrary-value class. The legacy allowlist is empty and asserted so.
 - A dev catalogue page shows every primitive in every state.
 
 ## World asset direction — overhead lunar industry
@@ -144,6 +152,9 @@ A level only uses the levels below it.
 | 2026-11-28 | Extend overhead art across the playfield | Joey requested the full visual set in the approved machine style. Distinct silhouettes identify buildings and materials, with belt ports aligned to the gameplay grid. |
 | 2026-11-29 | Tie basalt ridges to impassable rock cells | Joey approved a clear starting plain, flat collection sites and occasional detours. Rock faces end inside the blocked footprint. The build preview marks obstructing tiles. |
 | 2026-11-29 | Replace Architect's Drawing Board with Mission Console | Joey approved the fully dark Mission Console direction (spec `docs/superpowers/specs/2026-11-29-ui-overhaul-design.md`, section 2): text at 18 px body with a 14 px floor, two font families, a three-level design system and map elements drawn as objects of the world. Rejected: a light ivory panel direction, Orbital Signage, Habitat. |
+| 2026-11-29 | Inspector placement: flips above, clamped to the viewport | Approved by the controller during execution, under Joey's approved spec. The selected-building panel is anchored to the building; when it would run off the bottom it flips above it, and it is always clamped inside the viewport, so it never covers the HUD zones nor leaves the screen. |
+| 2026-11-29 | DEV tools: collapsed dock with popovers | Approved by the controller during execution, under Joey's approved spec. The dev tools (time, speed, scenarios, console, bots) fold into a collapsed dock at the bottom-right that opens popovers, instead of a permanent panel. They stay available in every mode (see 2026-11-23). |
+| 2026-11-29 | Legacy tokens and old fonts removed | Cleanup of the overhaul: `surface`, `surface2`, `border`, `accent`, `accentWarm`, `ok`, `error`, `gridLine`, Newsreader, Space Grotesk, Geist and Geist Mono are gone. `bg` (page, canvas, fog) and `gridTile` (terrain) stay. Elevation tokens `slotActive` and `toolMode` replace raw shadows in components. |
 
 ---
 

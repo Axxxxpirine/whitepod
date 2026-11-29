@@ -702,7 +702,7 @@ export function GameCanvas() {
     <>
       <div ref={containerRef} className={`w-full h-full ${CURSOR_CLASS[selectedToolKind]}`} />
       {saveFailed && (
-        <p role="alert" className="absolute inset-x-0 top-0 z-50 mx-auto w-fit border border-accent-warm bg-surface px-3 py-2 text-sm text-ink">
+        <p role="alert" className="absolute inset-x-0 top-0 z-50 mx-auto w-fit border border-amber bg-console px-3 py-2 text-sm text-ink">
           Sauvegarde indisponible. Gardez cet onglet ouvert pour conserver votre progression.
         </p>
       )}
@@ -711,7 +711,7 @@ export function GameCanvas() {
         aria-label="Progression hors ligne"
         onCancel={(event) => event.preventDefault()}
         onKeyDown={(event) => event.stopPropagation()}
-        className="m-auto rounded-md border border-border bg-surface px-4 py-3 text-sm text-ink backdrop:bg-bg/75"
+        className="m-auto rounded-md border border-line bg-console px-4 py-3 text-sm text-ink backdrop:bg-screen/75"
       >
         Calcul de la progression hors ligne…
       </dialog>

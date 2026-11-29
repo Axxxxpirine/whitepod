@@ -150,7 +150,7 @@ describe('Text and surface primitives', () => {
     }
   });
 
-  it('Title keeps colour and size, is uppercase and overrides the legacy small caps', () => {
+  it('Title keeps colour and size, is uppercase', () => {
     render(
       <>
         <Title data-testid="t1">a</Title>
@@ -161,7 +161,6 @@ describe('Text and surface primitives', () => {
     expect(t1).toContain('text-ink');
     expect(t1).toContain('text-title');
     expect(t1).toContain('uppercase');
-    expect(t1).toContain('[font-variant-caps:normal]');
     expect(t1).toContain('font-mono');
     expect(screen.getByTestId('t2').className).toContain('text-tip-title');
   });

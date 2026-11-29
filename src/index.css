@@ -2,19 +2,11 @@
 
 @theme {
   --color-bg:              #0B0D10;
-  --color-surface:         #14171C;
-  --color-surface-2:       #1C2027;
-  --color-border:          #2A3038;
   --color-ink:             #E9E4D4;
   --color-ink-muted:       #9C9786;
-  --color-accent:          #6EE7FF;
-  --color-accent-warm:     #F2B36B;
-  --color-ok:              #5EE2A0;
-  --color-error:           #FF6B6B;
   --color-grid-tile:       #181A1F;
-  --color-grid-line:       #2A3038;
 
-  /* Mission Console roles (DESIGN.md). Legacy colours above go away in the cleanup task. */
+  /* Mission Console roles (DESIGN.md). */
   --color-console:         #1E1D1A;
   --color-console-raised:  #2A2925;
   --color-screen:          #0B0F0C;
@@ -35,9 +27,7 @@
   --text-title:     max(14px, 1.625rem);
   --text-data-xl:   max(14px, 1.75rem);
 
-  --font-serif: "Newsreader", ui-serif, Georgia, serif;
   --font-sans:  "IBM Plex Sans Condensed", ui-sans-serif, system-ui, sans-serif;
-  --font-label: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-mono:  "Share Tech Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Elevation (DESIGN.md "Depth"): mirrored by DESIGN_TOKENS.elevation. */
@@ -45,6 +35,8 @@
   --shadow-raised: inset 0 -3px 0 #151412, inset 0 0 0 1px #3D3B35;
   --shadow-well: inset 0 0 0 1px #000, inset 0 0 18px rgba(141, 255, 176, 0.08);
   --shadow-glow: 0 0 6px rgba(141, 255, 176, 0.45);
+  --shadow-slot-active: inset 0 0 0 2px #8DFFB0, 0 0 12px rgba(141, 255, 176, 0.3);
+  --shadow-tool-mode: 0 0 0 2px #8DFFB0, 0 8px 20px rgba(0, 0, 0, 0.45);
   --grain-panel: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px);
 
   /* Start screen backdrop (DESIGN_TOKENS.backdrop). */
@@ -108,43 +100,15 @@
     background: var(--color-bg);
   }
 
-  h1,
-  h2,
-  h3,
-  .panel-title {
-    font-family: var(--font-serif);
-    font-variant-caps: all-small-caps;
-    letter-spacing: 0.08em;
-    font-weight: 500;
-    color: var(--color-ink);
-  }
-  h1 { font-size: 24px; line-height: 1.2; }
-  h2 { font-size: 18px; line-height: 1.25; letter-spacing: 0.06em; }
-
   ::selection {
-    background: var(--color-accent);
-    color: var(--color-bg);
+    background: var(--color-phosphor);
+    color: var(--color-screen);
   }
 }
 
 @utility tabular-nums {
   font-variant-numeric: tabular-nums;
   font-family: var(--font-mono);
-}
-
-@utility label {
-  font-family: var(--font-label);
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.08em;
-  font-size: 12px;
-  line-height: 1.3;
-}
-
-@utility data-xl {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 24px;
-  line-height: 1.2;
 }
 
 /* Faint horizontal grain, for panel surfaces only (never over the map). */

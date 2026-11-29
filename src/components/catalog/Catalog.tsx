@@ -41,7 +41,7 @@ export function Catalog() {
   const [lastDialog, setLastDialog] = useState('');
 
   return (
-    <div className="min-h-screen bg-bg p-8 text-ink">
+    <div className="min-h-screen bg-screen p-8 text-ink">
       <div className="mx-auto flex max-w-4xl flex-col gap-6">
         <Title>Catalogue des primitives</Title>
 
