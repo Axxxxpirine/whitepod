@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { INSPECTOR_BOTTOM_RESERVED_PX, placeInspector } from '@/game/ui/inspectorPlacement';
 import { Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Divider, Icon, Kicker, Light, Panel, Readout, Screen, Title } from '../ui';
@@ -6,6 +7,9 @@ import { Button, Divider, Icon, Kicker, Light, Panel, Readout, Screen, Title } f
 type InspectorPanelProps = {
   /** Screen position of the building; the panel hangs under it, arrow pointing up. */
   anchor: { x: number; y: number };
+  /** Screen y of the building's top edge, where the panel hangs when flipped above. */
+  buildingTopY: number;
+  viewportHeight: number;
   /** Building art, shown in a recessed well next to the title. */
   art: ReactNode;
   kicker: string;
@@ -17,12 +21,11 @@ type InspectorPanelProps = {
   children?: ReactNode;
 };
 
-/** Gap between the building and the panel's arrow. */
-const ANCHOR_GAP_PX = 12;
-
 /** The selected-building panel: art, kicker and title, delete button, then the building's content. */
 export function InspectorPanel({
   anchor,
+  buildingTopY,
+  viewportHeight,
   art,
   kicker,
   title,
@@ -31,12 +34,36 @@ export function InspectorPanel({
   deleteHint,
   children,
 }: InspectorPanelProps) {
+  const [panelHeight, setPanelHeight] = useState(0);
+  // Measured on mount (before paint) and whenever the content resizes, to decide which side fits.
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return undefined;
+    setPanelHeight(el.offsetHeight);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => setPanelHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const { top, side } = placeInspector({
+    anchorY: anchor.y,
+    buildingTopY,
+    panelHeight,
+    viewportHeight,
+    bottomReserved: INSPECTOR_BOTTOM_RESERVED_PX,
+  });
+
   return (
+    // Above the other HUD panels (the build bar row is later in the DOM and would otherwise cover it).
     <div
-      className="pointer-events-auto absolute"
-      style={{ left: anchor.x, top: anchor.y + ANCHOR_GAP_PX, transform: 'translateX(-50%)' }}
+      ref={measure}
+      className="pointer-events-auto absolute z-hud"
+      style={{ left: anchor.x, top, transform: 'translateX(-50%)' }}
     >
-      <Panel variant="floating" arrow="top" className="flex w-inspector flex-col gap-3 px-4 py-3">
+      <Panel
+        variant="floating"
+        arrow={side === 'below' ? 'top' : side === 'above' ? 'bottom' : null}
+        className="flex w-inspector flex-col gap-3 px-4 py-3"
+      >
         <div className="flex items-center gap-3">
           <Screen className="flex size-12 shrink-0 items-center justify-center">{art}</Screen>
           <div className="flex min-w-0 flex-col gap-1">

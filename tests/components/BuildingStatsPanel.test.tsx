@@ -118,6 +118,76 @@ describe('BuildingStatsPanel', () => {
     expect(screen.getByText('Énergie')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /Recette active/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Inactif');
+    expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'off');
+    const row = (label: string) => screen.getByText(label).parentElement!;
+    expect(row('Entrée')).toHaveTextContent('—');
+    expect(row('Sortie')).toHaveTextContent('—');
+  });
+
+  describe('processor status', () => {
+    type Flags = { badInput: boolean; missingInput: boolean; blockedOutput: boolean };
+    const none: Flags = { badInput: false, missingInput: false, blockedOutput: false };
+
+    function renderWith(flags: Partial<Flags>, powered: boolean) {
+      const engine = makeEngine();
+      const id = engine.placeBuilding('converter_basic', { x: 20, y: 20 })!;
+      engine.setProcessorRecipe(id, 'iron_oxide');
+      engine.getProcessorLogisticsStatus = () => ({ ...none, ...flags, assignments: [] });
+      engine.getBuildingPowerState = () => (powered ? 'powered' : 'unpowered');
+      render(<BuildingStatsPanel building={engine.getBuildings().get(id)!} engine={engine} worldTick={0} energyVersion={0} />);
+      return (label: string) => screen.getByText(label).parentElement!;
+    }
+
+    it('runs: input supplied, output free, green chip', () => {
+      const row = renderWith({}, true);
+      expect(row('Entrée')).toHaveTextContent('Fournie');
+      expect(row('Sortie')).toHaveTextContent('Libre');
+      expect(screen.getByRole('status')).toHaveTextContent('En marche');
+      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'ok');
+    });
+
+    it('reads the input and output rows from the logistics flags', () => {
+      const row = renderWith({ missingInput: true, blockedOutput: true }, true);
+      expect(row('Entrée')).toHaveTextContent('Manquante');
+      expect(row('Sortie')).toHaveTextContent('Bloquée');
+    });
+
+    it('reports an incompatible input first, whatever else is wrong', () => {
+      const row = renderWith({ badInput: true, missingInput: true, blockedOutput: true }, false);
+      expect(row('Entrée')).toHaveTextContent('Incompatible');
+      expect(screen.getByRole('status')).toHaveTextContent('Entrée incompatible');
+      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'error');
+    });
+
+    it('reports an unpowered machine before a missing input or a blocked output', () => {
+      renderWith({ missingInput: true, blockedOutput: true }, false);
+      expect(screen.getByRole('status')).toHaveTextContent('À l’arrêt');
+    });
+
+    it('reports a missing input before a blocked output', () => {
+      renderWith({ missingInput: true, blockedOutput: true }, true);
+      expect(screen.getByRole('status')).toHaveTextContent('En attente d’entrée');
+    });
+
+    it('reports a blocked output last', () => {
+      renderWith({ blockedOutput: true }, true);
+      expect(screen.getByRole('status')).toHaveTextContent('Sortie bloquée');
+      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'warn');
+    });
+  });
+
+  it('turns the battery bar amber below 20 % charge', () => {
+    const engine = makeEngine();
+    const id = engine.placeBuilding('battery_basic', { x: 24, y: 24 })!;
+    const building = engine.getBuildings().get(id)!;
+    engine.batteryCharges.set(id, 0);
+    const { rerender } = render(<BuildingStatsPanel building={building} engine={engine} worldTick={0} energyVersion={0} />);
+    expect(screen.getByRole('progressbar', { name: 'Charge de la batterie' })).toHaveAttribute('data-tone', 'amber');
+
+    engine.batteryCharges.set(id, 1e6);
+    rerender(<BuildingStatsPanel building={building} engine={engine} worldTick={1} energyVersion={0} />);
+    expect(screen.getByRole('progressbar', { name: 'Charge de la batterie' })).toHaveAttribute('data-tone', 'phosphor');
   });
 
   it('shows the active recipe as inputs to output with its rate, and the cycle progress', () => {

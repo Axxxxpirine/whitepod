@@ -15,6 +15,7 @@ import { deleteSelectedBuilding } from '@/game/input/deleteSelection';
 import { beltToolLabel } from '@/game/ui/buildingPresentation';
 import { getBuildingIcon } from '@/game/ui/toolbarIcons';
 import type { BuildingTypeId } from '@/game/types';
+import { TILE_SIZE } from '@/game/constants';
 import { useGameStore } from '@/store/useGameStore';
 import { BuildingStatsPanel } from '../BuildingStatsPanel';
 import { Icon } from '../ui';
@@ -55,6 +56,8 @@ function SelectedBuildingPanelView() {
   return (
     <InspectorPanel
       anchor={selectedBuildingAnchor}
+      buildingTopY={selectedBuildingAnchor.y - type.footprint.h * TILE_SIZE * engine.viewport.zoom}
+      viewportHeight={engine.viewport.screenHeight}
       art={
         icon.kind === 'sprite' ? (
           <img src={icon.src} alt="" className="size-10 object-contain" draggable={false} />

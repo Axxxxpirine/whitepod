@@ -46,6 +46,16 @@ describe('ProgressBar', () => {
     rerender(<ProgressBar value={0.5} label="Charge" />);
     expect(screen.getByRole('progressbar', { name: 'Charge' })).toHaveAttribute('aria-valuenow', '50');
   });
+  it('is phosphor by default and takes an amber or red tone', () => {
+    const { rerender } = render(<ProgressBar value={0.5} label="Charge" segmented />);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('data-tone', 'phosphor');
+    rerender(<ProgressBar value={0.1} label="Charge" segmented tone="amber" />);
+    const bar = screen.getByRole('progressbar');
+    expect(bar).toHaveAttribute('data-tone', 'amber');
+    expect(bar.firstElementChild?.className).toContain('--color-amber');
+    rerender(<ProgressBar value={0.1} label="Charge" tone="red" />);
+    expect(screen.getByRole('progressbar').firstElementChild).toHaveClass('bg-red');
+  });
   it('treats NaN as empty', () => {
     render(<ProgressBar value={Number.NaN} label="Charge" />);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');

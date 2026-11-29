@@ -89,7 +89,7 @@ export const BuildingStatsPanel = memo(function BuildingStatsPanel({ building, e
             label="Réserve"
             value={`${energyInClockHours(charge)} / ${formatEnergy(batterySpec.capacity)}`}
           />
-          <ProgressBar value={charge / batterySpec.capacity} label="Charge de la batterie" segmented />
+          <ProgressBar value={charge / batterySpec.capacity} label="Charge de la batterie" segmented tone={percent < 20 ? 'amber' : 'phosphor'} />
         </>
       );
     }
