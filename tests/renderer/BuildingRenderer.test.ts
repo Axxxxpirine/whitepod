@@ -1,7 +1,6 @@
-import { Container, Sprite, Texture, type Application } from 'pixi.js';
+import { Container, Graphics, Sprite, Texture, type Application } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
-import { getPowerIndicatorColor, BuildingRenderer } from '@/game/renderer/BuildingRenderer';
-import { PIXI } from '@/design/tokens';
+import { BuildingRenderer } from '@/game/renderer/BuildingRenderer';
 import { GameEngine } from '@/game/engine/GameEngine';
 import { TILE_SIZE } from '@/game/constants';
 import { SOLAR_PANEL_BUILDING_TYPE_ID, STORAGE_BUILDING_TYPE_ID } from '@/game/data/buildingCatalog';
@@ -13,13 +12,55 @@ vi.mock('@/game/renderer/TileSprite', () => ({
 
 type BuildingRendererTestApi = {
   activeSprites: Map<number, Sprite>;
+  activeIndicators: Map<number, Graphics>;
 };
 
-describe('BuildingRenderer power indicator color', () => {
-  it('maps power states to indicator colors', () => {
-    expect(getPowerIndicatorColor('powered')).toBe(PIXI.ok);
-    expect(getPowerIndicatorColor('unpowered')).toBe(PIXI.error);
-    expect(getPowerIndicatorColor('neutral')).toBeNull();
+describe('BuildingRenderer status lights', () => {
+  function setup() {
+    const engine = new GameEngine(800, 600);
+    engine.grid.fill(TileType.Ground);
+    engine.grid.revealAll();
+    engine.viewport.centerX = 8 * TILE_SIZE;
+    engine.viewport.centerY = 5 * TILE_SIZE;
+    engine.grid.setResource(4, 5, ResourceType.Regolith);
+    const id = engine.placeBuilding('extractor_basic', { x: 4, y: 5 })!;
+    const renderer = new BuildingRenderer({ stage: new Container() } as unknown as Application, engine);
+    return { engine, id, renderer, api: renderer as unknown as BuildingRendererTestApi };
+  }
+
+  it('draws no light on a machine that is switched off', () => {
+    const { engine, id, renderer, api } = setup();
+    engine.getBuildingPowerState = () => 'neutral';
+    renderer.render();
+    expect(api.activeIndicators.has(id)).toBe(false);
+    renderer.destroy();
+  });
+
+  it('puts the light on the footprint anchor and labels a machine with a tag', () => {
+    const { engine, id, renderer, api } = setup();
+    engine.getBuildingPowerState = () => 'unpowered';
+    renderer.render();
+    const light = api.activeIndicators.get(id)!;
+    expect(light.x).toBeCloseTo((4 + 0.85) * TILE_SIZE);
+    expect(light.y).toBeCloseTo((5 + 0.15) * TILE_SIZE);
+    expect(renderer.getLabels()).toEqual([
+      expect.objectContaining({ id, tag: 'Sans énergie', light: 'warn' }),
+    ]);
+    renderer.destroy();
+  });
+
+  it('shares one alpha per state: a powered producer breathes, an error stays solid', () => {
+    const { engine, id, renderer, api } = setup();
+    engine.getBuildingPowerState = () => 'powered';
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1200);
+    renderer.render();
+    expect(api.activeIndicators.get(id)!.alpha).toBeCloseTo(1);
+    now.mockReturnValue(0);
+    renderer.render();
+    expect(api.activeIndicators.get(id)!.alpha).toBeCloseTo(0.45);
+    expect(renderer.getLabels()).toEqual([]);
+    now.mockRestore();
+    renderer.destroy();
   });
 });
 

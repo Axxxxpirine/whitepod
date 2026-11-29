@@ -1,0 +1,154 @@
+import { BitmapFont, BitmapText, Container, Graphics, Sprite, Texture, type Application } from 'pixi.js';
+import type { GameEngine } from '../../engine/GameEngine';
+import { MACHINE_LIGHT_COLOR } from '../../ui/machineStatus';
+import { createWorldLayer } from '../worldLayer';
+import { DESIGN_TOKENS, PIXI, PIXI_WORLD } from '@/design/tokens';
+
+/** A machine that has something to say, in world pixels (top centre of its footprint). */
+export interface MachineLabel {
+  id: number;
+  x: number;
+  y: number;
+  tag: string;
+  light: 'warn' | 'error';
+}
+
+const FONT_NAME = 'WhitepodMapTag';
+const FONT_FAMILY = '"IBM Plex Sans Condensed", ui-sans-serif, system-ui, sans-serif';
+// Glyphs are baked big and scaled down: sharp at every interface scale.
+const FONT_BAKE_PX = 40;
+const FONT_CHARS = [['a', 'z'], ['A', 'Z'], ['0', '9'], ' .,:;!?\'’-–/()%+éèêëàâçùûôîïÉÈÀÇ'];
+
+const PAD_X = 6;
+const PAD_Y = 3;
+const GAP = 5;
+const LIGHT_RADIUS = 3;
+const LIFT = 6;
+
+let fontInstalled = false;
+function ensureFont(): void {
+  if (fontInstalled) return;
+  BitmapFont.install({
+    name: FONT_NAME,
+    style: { fontFamily: FONT_FAMILY, fontSize: FONT_BAKE_PX, fill: 0xffffff, fontWeight: '500' },
+    chars: FONT_CHARS,
+  });
+  fontInstalled = true;
+}
+
+interface LabelView {
+  root: Container;
+  background: Sprite;
+  light: Graphics;
+  text: BitmapText;
+  tag: string;
+  fontSize: number;
+}
+
+/**
+ * Words above machines that need attention, drawn like the StatusTag of the
+ * interface. They keep one size on screen whatever the zoom, and disappear when
+ * zoomed too far out to read.
+ */
+export class WorldLabelRenderer {
+  private readonly layer: Container;
+  private readonly views = new Map<number, LabelView>();
+  private readonly pool: LabelView[] = [];
+  private readonly seen = new Set<number>();
+
+  private readonly engine: GameEngine;
+  private readonly getLabels: () => readonly MachineLabel[];
+  private readonly getUiScale: () => number;
+
+  constructor(
+    app: Application,
+    engine: GameEngine,
+    getLabels: () => readonly MachineLabel[],
+    getUiScale: () => number,
+  ) {
+    this.engine = engine;
+    this.getLabels = getLabels;
+    this.getUiScale = getUiScale;
+    this.layer = createWorldLayer();
+    app.stage.addChild(this.layer);
+  }
+
+  render(): void {
+    const { viewport } = this.engine;
+    const show = viewport.zoom >= PIXI_WORLD.labelZoomMin;
+    this.layer.visible = show;
+    if (!show) return;
+
+    ensureFont();
+    this.layer.x = -viewport.centerX * viewport.zoom + viewport.screenWidth / 2;
+    this.layer.y = -viewport.centerY * viewport.zoom + viewport.screenHeight / 2;
+    this.layer.scale.set(viewport.zoom);
+
+    const fontSize = DESIGN_TOKENS.type.caption.px * this.getUiScale();
+    this.seen.clear();
+    for (const label of this.getLabels()) {
+      this.seen.add(label.id);
+      let view = this.views.get(label.id);
+      if (!view) {
+        view = this.acquire();
+        this.layer.addChild(view.root);
+        this.views.set(label.id, view);
+      }
+      this.layout(view, label, fontSize);
+      view.root.scale.set(1 / viewport.zoom);
+      view.root.position.set(label.x, label.y - LIFT / viewport.zoom);
+      view.root.visible = true;
+    }
+
+    for (const [id, view] of this.views) {
+      if (this.seen.has(id)) continue;
+      this.layer.removeChild(view.root);
+      view.root.visible = false;
+      this.pool.push(view);
+      this.views.delete(id);
+    }
+  }
+
+  private layout(view: LabelView, label: MachineLabel, fontSize: number): void {
+    const color = label.light === 'error' ? PIXI.red : PIXI.amber;
+    if (view.tag === label.tag && view.fontSize === fontSize && view.text.tint === color) return;
+    view.tag = label.tag;
+    view.fontSize = fontSize;
+    view.text.text = label.tag;
+    view.text.style.fontSize = fontSize;
+    view.text.tint = color;
+    view.light.tint = MACHINE_LIGHT_COLOR[label.light];
+
+    const lightWidth = LIGHT_RADIUS * 2;
+    const textWidth = view.text.width;
+    const textHeight = view.text.height;
+    const width = PAD_X * 2 + lightWidth + GAP + textWidth;
+    const height = PAD_Y * 2 + textHeight;
+    view.background.width = width;
+    view.background.height = height;
+    view.light.position.set(PAD_X + LIGHT_RADIUS, height / 2);
+    view.text.position.set(PAD_X + lightWidth + GAP, PAD_Y);
+    // Bottom centre of the tag sits on the point above the machine.
+    view.root.pivot.set(width / 2, height);
+  }
+
+  private acquire(): LabelView {
+    const pooled = this.pool.pop();
+    if (pooled) return pooled;
+    ensureFont();
+    const root = new Container();
+    const background = new Sprite(Texture.WHITE);
+    background.tint = PIXI.console;
+    const light = new Graphics().circle(0, 0, LIGHT_RADIUS).fill({ color: 0xffffff });
+    const text = new BitmapText({ text: '', style: { fontFamily: FONT_NAME, fontSize: DESIGN_TOKENS.type.caption.px } });
+    root.addChild(background, light, text);
+    return { root, background, light, text, tag: '', fontSize: 0 };
+  }
+
+  destroy(): void {
+    this.layer.destroy({ children: true });
+    for (const view of this.pool) view.root.destroy({ children: true });
+    this.pool.length = 0;
+    this.views.clear();
+  }
+}

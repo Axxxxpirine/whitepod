@@ -13,16 +13,25 @@ import {
   EXTRACTOR_MK2_BUILDING_TYPE_ID,
   getBuildingType,
   isBeltTypeId,
+  isExtractorTypeId,
+  isProcessorTypeId,
 } from '../data/buildingCatalog';
 import type { GameEngine } from '../engine/GameEngine';
-import type { Building, PowerState } from '../types';
+import type { Building } from '../types';
 import { drawBuildingPortMarkers } from './buildingPortMarkers';
 import { getBuildingTexture } from './TileSprite';
 import { PIXI } from '@/design/tokens';
+import { getLightAnchor } from '../ui/spritePaths';
+import {
+  MACHINE_LIGHT_COLOR,
+  getMachineLightAlpha,
+  getMachineStatus,
+  type MachineLight,
+} from '../ui/machineStatus';
+import type { MachineLabel } from './world/WorldLabelRenderer';
 
 const BUILDING_INSET = 2;
 const POWER_INDICATOR_RADIUS = 4;
-const POWER_INDICATOR_OFFSET = 7;
 // Building family palette (Architect's Drawing Board).
 // Each family owns a distinct token from the design system, scoped to
 // functional roles rather than decorative hues.
@@ -37,23 +46,6 @@ const BUILDING_TINTS: Record<string, number> = {
   [SYNTHESIZER_BUILDING_TYPE_ID]: PIXI.accentWarm,
 };
 const DEFAULT_BUILDING_ALPHA = 0.95;
-
-const POWER_INDICATOR_COLORS: Record<Exclude<PowerState, 'neutral'>, number> = {
-  powered: PIXI.ok,
-  unpowered: PIXI.error,
-};
-
-export function getPowerIndicatorColor(state: PowerState): number | null {
-  if (state === 'neutral') return null;
-  return POWER_INDICATOR_COLORS[state];
-}
-
-export function getBuildingIndicatorColor(state: PowerState, hasBadInput: boolean, exhausted = false): number | null {
-  if (hasBadInput) return PIXI.error;
-  // An extractor on an exhausted deposit: amber, "not enough" (DESIGN.md).
-  if (exhausted) return PIXI.accentWarm;
-  return getPowerIndicatorColor(state);
-}
 
 function isBuildingVisible(
   building: Building,
@@ -83,7 +75,8 @@ export class BuildingRenderer {
   private readonly activePortMarkers: Map<number, Graphics> = new Map();
   private readonly indicatorPool: Graphics[] = [];
   private readonly portMarkerPool: Graphics[] = [];
-  private readonly indicatorColorCache: Map<number, number> = new Map();
+  private readonly indicatorLightCache: Map<number, MachineLight> = new Map();
+  private readonly labels: MachineLabel[] = [];
   private readonly engine: GameEngine;
 
   constructor(app: Application, engine: GameEngine) {
@@ -110,6 +103,17 @@ export class BuildingRenderer {
     this.portMarkerContainer.x = this.buildingContainer.x;
     this.portMarkerContainer.y = this.buildingContainer.y;
     this.portMarkerContainer.scale.set(viewport.zoom);
+
+    // One alpha per light state for the whole frame: no timer per light.
+    const now = performance.now();
+    const lightAlpha: Record<MachineLight, number> = {
+      ok: getMachineLightAlpha('ok', now),
+      waiting: getMachineLightAlpha('waiting', now),
+      warn: getMachineLightAlpha('warn', now),
+      error: getMachineLightAlpha('error', now),
+      off: 0,
+    };
+    this.labels.length = 0;
 
     const visibleIds = new Set<number>();
     for (const building of this.engine.getBuildings().values()) {
@@ -163,29 +167,48 @@ export class BuildingRenderer {
         portMarker.visible = true;
       }
 
-      const powerState = this.engine.getBuildingPowerState(building.id);
-      const hasBadInput = !!this.engine.getProcessorLogisticsStatus(building.id)?.badInput;
-      const indicatorColor = getBuildingIndicatorColor(powerState, hasBadInput, this.engine.getDepositRemaining(building.id) === 0);
-      if (indicatorColor === null) {
+      const isProducer =
+        (isExtractorTypeId(building.typeId) || isProcessorTypeId(building.typeId)) &&
+        this.engine.getProducerResourceType(building.id) !== null;
+      const status = getMachineStatus({
+        powerState: this.engine.getBuildingPowerState(building.id),
+        logistics: this.engine.getProcessorLogisticsStatus(building.id),
+        depositRemaining: this.engine.getDepositRemaining(building.id),
+        isProducer,
+      });
+      const anchor = getLightAnchor(building.typeId);
+      const lightX = (building.origin.x + type.footprint.w * anchor.x) * TILE_SIZE;
+      const lightY = (building.origin.y + type.footprint.h * anchor.y) * TILE_SIZE;
+
+      if (status.light === 'off') {
         this.releaseIndicator(building.id);
       } else {
         let indicator = this.activeIndicators.get(building.id);
-        const prevColor = this.indicatorColorCache.get(building.id);
         if (!indicator) {
           indicator = this.acquireIndicator();
           this.indicatorContainer.addChild(indicator);
           this.activeIndicators.set(building.id, indicator);
         }
-        indicator.x = building.origin.x * TILE_SIZE + POWER_INDICATOR_OFFSET;
-        indicator.y = building.origin.y * TILE_SIZE + POWER_INDICATOR_OFFSET;
-        if (prevColor !== indicatorColor) {
+        indicator.x = lightX;
+        indicator.y = lightY;
+        if (this.indicatorLightCache.get(building.id) !== status.light) {
           indicator.clear();
-          indicator.circle(0, 0, POWER_INDICATOR_RADIUS).fill({ color: indicatorColor, alpha: 1 });
-          indicator.stroke({ color: PIXI.bg, width: 1, alpha: 0.9 });
-          indicator.alpha = 1;
-          this.indicatorColorCache.set(building.id, indicatorColor);
+          indicator.circle(0, 0, POWER_INDICATOR_RADIUS).fill({ color: MACHINE_LIGHT_COLOR[status.light], alpha: 1 });
+          indicator.stroke({ color: PIXI.console, width: 1, alpha: 0.9 });
+          this.indicatorLightCache.set(building.id, status.light);
         }
+        indicator.alpha = lightAlpha[status.light];
         indicator.visible = true;
+      }
+
+      if (status.tag !== null && (status.light === 'warn' || status.light === 'error')) {
+        this.labels.push({
+          id: building.id,
+          x: (building.origin.x + type.footprint.w / 2) * TILE_SIZE,
+          y: building.origin.y * TILE_SIZE,
+          tag: status.tag,
+          light: status.light,
+        });
       }
     }
 
@@ -198,6 +221,11 @@ export class BuildingRenderer {
       this.releasePortMarker(id);
       this.releaseIndicator(id);
     }
+  }
+
+  /** Tagged machines on screen this frame, for the map labels. */
+  getLabels(): readonly MachineLabel[] {
+    return this.labels;
   }
 
   private acquireSprite(): Sprite {
@@ -226,7 +254,7 @@ export class BuildingRenderer {
     indicator.visible = false;
     this.indicatorPool.push(indicator);
     this.activeIndicators.delete(id);
-    this.indicatorColorCache.delete(id);
+    this.indicatorLightCache.delete(id);
   }
 
   private releasePortMarker(id: number): void {
@@ -249,6 +277,7 @@ export class BuildingRenderer {
     this.activeSprites.clear();
     this.activePortMarkers.clear();
     this.activeIndicators.clear();
-    this.indicatorColorCache.clear();
+    this.indicatorLightCache.clear();
+    this.labels.length = 0;
   }
 }

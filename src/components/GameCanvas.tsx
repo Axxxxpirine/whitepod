@@ -7,6 +7,7 @@ import { GridRenderer } from '@/game/renderer/GridRenderer';
 import { ResourceRenderer } from '@/game/renderer/ResourceRenderer';
 import { TerrainDecalRenderer } from '@/game/renderer/TerrainDecalRenderer';
 import { BuildingRenderer } from '@/game/renderer/BuildingRenderer';
+import { WorldLabelRenderer } from '@/game/renderer/world/WorldLabelRenderer';
 import { BeltRenderer } from '@/game/renderer/BeltRenderer';
 import { EnergyLinkRenderer } from '@/game/renderer/EnergyLinkRenderer';
 import { BeltFlowAnimator } from '@/game/renderer/BeltFlowAnimator';
@@ -97,6 +98,7 @@ export function GameCanvas() {
     let terrainDecalRenderer: TerrainDecalRenderer | null = null;
     let resourceRenderer: ResourceRenderer | null = null;
     let buildingRenderer: BuildingRenderer | null = null;
+    let worldLabelRenderer: WorldLabelRenderer | null = null;
     let beltRenderer: BeltRenderer | null = null;
     let beltFlowAnimator: BeltFlowAnimator | null = null;
     let placementPreviewRenderer: PlacementPreviewRenderer | null = null;
@@ -330,6 +332,12 @@ export function GameCanvas() {
         return { selectedTool, hoverTile };
       });
       dayNightOverlayRenderer = new DayNightOverlayRenderer(app, engine);
+      worldLabelRenderer = new WorldLabelRenderer(
+        app,
+        engine,
+        () => buildingRenderer!.getLabels(),
+        () => useGameStore.getState().effectiveUiScale,
+      );
       minimapRenderer = new MinimapRenderer(
         app,
         engine,
@@ -602,6 +610,7 @@ export function GameCanvas() {
         energyLinkRenderer!.render();
         fogOfWarRenderer!.render();
         dayNightOverlayRenderer!.render();
+        worldLabelRenderer!.render();
         minimapRenderer!.render();
         engine.grid.clearDirty();
       });
@@ -644,6 +653,7 @@ export function GameCanvas() {
         beltRenderer?.destroy();
         energyLinkRenderer?.destroy();
         fogOfWarRenderer?.destroy();
+        worldLabelRenderer?.destroy();
         dayNightOverlayRenderer?.destroy();
         minimapRenderer?.destroy();
         keyboardHandler?.destroy();

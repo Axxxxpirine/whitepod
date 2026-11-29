@@ -150,29 +150,32 @@ describe('BuildingStatsPanel', () => {
     it('reads the input and output rows from the logistics flags', () => {
       const row = renderWith({ missingInput: true, blockedOutput: true }, true);
       expect(row('Entrée')).toHaveTextContent('Manquante');
-      expect(row('Sortie')).toHaveTextContent('Bloquée');
+      expect(row('Sortie')).toHaveTextContent('Pleine');
     });
 
     it('reports an incompatible input first, whatever else is wrong', () => {
       const row = renderWith({ badInput: true, missingInput: true, blockedOutput: true }, false);
       expect(row('Entrée')).toHaveTextContent('Incompatible');
-      expect(screen.getByRole('status')).toHaveTextContent('Entrée incompatible');
+      expect(screen.getByRole('status')).toHaveTextContent('Mauvaise entrée');
       expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'error');
     });
 
-    it('reports an unpowered machine before a missing input or a blocked output', () => {
-      renderWith({ missingInput: true, blockedOutput: true }, false);
-      expect(screen.getByRole('status')).toHaveTextContent('À l’arrêt');
-    });
-
-    it('reports a missing input before a blocked output', () => {
-      renderWith({ missingInput: true, blockedOutput: true }, true);
-      expect(screen.getByRole('status')).toHaveTextContent('En attente d’entrée');
-    });
-
-    it('reports a blocked output last', () => {
-      renderWith({ blockedOutput: true }, true);
+    it('reports a blocked output before an unpowered machine', () => {
+      const row = renderWith({ missingInput: true, blockedOutput: true }, false);
       expect(screen.getByRole('status')).toHaveTextContent('Sortie bloquée');
+      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'error');
+      expect(row('Sortie')).not.toHaveTextContent(/bloquée/i);
+    });
+
+    it('reports an unpowered machine before a missing input', () => {
+      renderWith({ missingInput: true }, false);
+      expect(screen.getByRole('status')).toHaveTextContent('Sans énergie');
+      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'warn');
+    });
+
+    it('waits on a missing input in amber, without a map tag', () => {
+      renderWith({ missingInput: true }, true);
+      expect(screen.getByRole('status')).toHaveTextContent('En attente d’entrée');
       expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'warn');
     });
   });
