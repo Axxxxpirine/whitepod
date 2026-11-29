@@ -1,8 +1,13 @@
 /**
- * Height kept free at the bottom of the screen for the build bar row, in px.
- * The inspector never overlaps it (measured 133 px at 1366x768, rounded up).
+ * Bottom row height at 100 % UI size, margin included, in px: the inspector never
+ * overlaps it (build bar top measured at 635 px on 768, i.e. 133, rounded up).
  */
-export const INSPECTOR_BOTTOM_RESERVED_PX = 140;
+export const INSPECTOR_BOTTOM_RESERVED_BASE_PX = 140;
+
+/** The bottom strip to keep free, which grows with the UI size like the bar itself. */
+export function inspectorBottomReserved(uiScale: number): number {
+  return INSPECTOR_BOTTOM_RESERVED_BASE_PX * (Number.isFinite(uiScale) && uiScale > 0 ? uiScale : 1);
+}
 
 /** Gap between the building edge and the panel's arrow, in px. */
 export const INSPECTOR_GAP_PX = 12;

@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { INSPECTOR_BOTTOM_RESERVED_PX, placeInspector } from '@/game/ui/inspectorPlacement';
+import { inspectorBottomReserved, placeInspector } from '@/game/ui/inspectorPlacement';
 import { Trash2 } from 'lucide-react';
+import { useGameStore } from '@/store/useGameStore';
 import { cn } from '@/lib/utils';
 import { Button, Divider, Icon, Kicker, Light, Panel, Readout, Screen, Title } from '../ui';
 
@@ -34,6 +35,7 @@ export function InspectorPanel({
   deleteHint,
   children,
 }: InspectorPanelProps) {
+  const uiScale = useGameStore((s) => s.effectiveUiScale);
   const [panelHeight, setPanelHeight] = useState(0);
   // Measured on mount (before paint) and whenever the content resizes, to decide which side fits.
   const measure = useCallback((el: HTMLDivElement | null) => {
@@ -49,7 +51,7 @@ export function InspectorPanel({
     buildingTopY,
     panelHeight,
     viewportHeight,
-    bottomReserved: INSPECTOR_BOTTOM_RESERVED_PX,
+    bottomReserved: inspectorBottomReserved(uiScale),
   });
 
   return (
