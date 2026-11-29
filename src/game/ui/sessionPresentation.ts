@@ -1,3 +1,4 @@
+import { requestDialog } from '@/components/ui/dialogStore';
 import { GameMode } from '../data/gameMode';
 import { MILESTONES } from '../data/milestoneCatalog';
 import type { GameEngine } from '../engine/GameEngine';
@@ -26,6 +27,12 @@ export function describeSession(summary: SavedSessionSummary): string {
 }
 
 /** The HUD can replace the only save via a new seed or a generated scenario. */
-export function confirmWorldReplacement(engine: GameEngine, replacement: string): boolean {
-  return window.confirm(`Effacer la partie en cours et ${replacement} ?\n\n${describeSession(summarizeEngine(engine))}`);
+export function confirmWorldReplacement(engine: GameEngine, replacement: string): Promise<boolean> {
+  return requestDialog({
+    title: 'Effacer la partie en cours ?',
+    body: `Effacer la partie en cours et ${replacement} ?\n\n${describeSession(summarizeEngine(engine))}`,
+    confirmLabel: 'Effacer et continuer',
+    cancelLabel: 'Annuler',
+    tone: 'danger',
+  });
 }

@@ -6,6 +6,8 @@ import { clearPendingScenarioInstall, hasPendingScenarioInstall } from '@/game/s
 import { loadPersistedSession, clearPersistedSession } from '@/game/persistence/sessionStorage';
 import { Direction, ResourceType, TileType } from '@/game/types';
 import { useGameStore } from '@/store/useGameStore';
+import * as sessionStorageModule from '@/game/persistence/sessionStorage';
+import { resolveDialog, useDialogStore } from '@/components/ui/dialogStore';
 
 describe('applyScenarioToLiveSession', () => {
   beforeEach(() => {
@@ -105,5 +107,23 @@ describe('applyScenarioToLiveSession', () => {
     const loaded = loadPersistedSession(640, 480);
     expect(loaded?.engine.getBuildings().size).toBeGreaterThanOrEqual(8);
     expect(loaded?.selectedTool).toEqual({ kind: 'select' });
+  });
+
+  it('opens an alert dialog and keeps the current world when the scenario cannot be saved', () => {
+    const engine = new GameEngine(640, 480);
+    engine.grid.fill(TileType.Ground);
+    engine.grid.revealAll();
+    vi.spyOn(sessionStorageModule, 'installPersistedSession').mockReturnValue(false);
+
+    applyScenarioToLiveSession(engine, 'bootstrap-energy-grid');
+
+    expect(useDialogStore.getState().current).toEqual({
+      title: 'Scénario non enregistré',
+      body: 'Le navigateur n’a pas pu enregistrer le scénario. La partie en cours est conservée.',
+      confirmLabel: 'Compris',
+    });
+    expect(useGameStore.getState().engine).toBeNull();
+    expect(hasPendingScenarioInstall()).toBe(false);
+    resolveDialog(true);
   });
 });

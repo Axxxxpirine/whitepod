@@ -1,3 +1,4 @@
+import { requestDialog } from '@/components/ui/dialogStore';
 import type { GameEngine } from '@/game/engine/GameEngine';
 import { createSessionId, installPersistedSession } from '@/game/persistence/sessionStorage';
 import { useGameStore } from '@/store/useGameStore';
@@ -20,7 +21,11 @@ function applyPreparedScenarioToLiveSession(result: PreparedScenarioResult, logM
   });
 
   if (!installed) {
-    window.alert("Le navigateur n’a pas pu enregistrer le scénario. La partie en cours est conservée.");
+    void requestDialog({
+      title: 'Scénario non enregistré',
+      body: 'Le navigateur n’a pas pu enregistrer le scénario. La partie en cours est conservée.',
+      confirmLabel: 'Compris',
+    });
     return;
   }
   markPendingScenarioInstall();

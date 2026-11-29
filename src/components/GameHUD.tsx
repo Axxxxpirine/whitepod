@@ -24,6 +24,7 @@ const IDLE_SUMMARY_MIN_SECONDS = 60;
 
 export function GameHUD() {
   const engine = useGameStore((s) => s.engine);
+  const confirmingRef = useRef(false);
   const selectedTool = useGameStore((s) => s.selectedTool);
   const simulationTime = useGameStore((s) => s.simulationTime);
   const simulationSpeed = useGameStore((s) => s.simulationSpeed);
@@ -185,9 +186,15 @@ export function GameHUD() {
   );
 
   const applyScenarioGenerator = useCallback(
-    (scenario: ScenarioGeneratorListEntry) => {
-      if (!engine || !confirmWorldReplacement(engine, `ouvrir le scénario « ${scenario.label} » en bac à sable`)) return;
-      applyScenarioGeneratorToLiveSession(engine, scenario.id);
+    async (scenario: ScenarioGeneratorListEntry) => {
+      if (!engine || confirmingRef.current) return;
+      confirmingRef.current = true;
+      try {
+        if (!(await confirmWorldReplacement(engine, `ouvrir le scénario « ${scenario.label} » en bac à sable`))) return;
+        applyScenarioGeneratorToLiveSession(engine, scenario.id);
+      } finally {
+        confirmingRef.current = false;
+      }
     },
     [engine],
   );

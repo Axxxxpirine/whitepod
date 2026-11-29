@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import { Play, Square } from 'lucide-react';
 import { parseSeedInput } from '@/game/bot/seedInput';
 import { GameMode } from '@/game/data/gameMode';
@@ -22,9 +22,16 @@ function BotControlsPanelView() {
   const setBotsInCampaign = useGameStore((s) => s.setBotsInCampaign);
   const seed = parseSeedInput(seedInput);
   const canApplySeed = engine !== null && seed !== null && seed !== engine.mapSeed;
-  const applySeed = () => {
-    if (!canApplySeed || !confirmWorldReplacement(engine, `recommencer avec la graine ${seed}`)) return;
-    startNewGame(engine.gameMode, String(seed));
+  const confirmingRef = useRef(false);
+  const applySeed = async () => {
+    if (!canApplySeed || confirmingRef.current) return;
+    confirmingRef.current = true;
+    try {
+      if (!(await confirmWorldReplacement(engine, `recommencer avec la graine ${seed}`))) return;
+      startNewGame(engine.gameMode, String(seed));
+    } finally {
+      confirmingRef.current = false;
+    }
   };
 
   return (

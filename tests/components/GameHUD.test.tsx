@@ -1,7 +1,8 @@
 import { DAY_NIGHT_CYCLE_SECONDS } from '@/game/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { GameHUD } from '@/components/GameHUD';
+import { DialogHost } from '@/components/ui/Dialog';
 import { useGameStore } from '@/store/useGameStore';
 import {
   BATTERY_BASIC_BUILDING_TYPE_ID,
@@ -343,31 +344,59 @@ describe('GameHUD', () => {
     expect(stop).toHaveBeenCalled();
   });
 
-  it('replaces a continued campaign with a new seed only after confirmation and keeps its mode', () => {
+  it('replaces a continued campaign with a new seed only after confirmation and keeps its mode', async () => {
     const engine = new GameEngine(640, 480, { gameMode: 'campaign' });
     engine.generateMap(42);
     useGameStore.setState({ engine, newGameMode: 'sandbox', selectedBotProfileId: 'master', seedInput: '42' });
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
 
-    render(<GameHUD />);
+    render(<><GameHUD /><DialogHost /></>);
 
     fireEvent.change(screen.getByLabelText('Profil du bot'), { target: { value: 'connector' } });
     fireEvent.change(screen.getByLabelText('Graine de la carte'), { target: { value: '77' } });
     fireEvent.click(screen.getByRole('button', { name: /Appliquer/ }));
 
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Effacer la partie en cours ?');
+    expect(dialog).toHaveTextContent('Effacer la partie en cours et recommencer avec la graine 77 ?');
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(useGameStore.getState().engine).toBe(engine);
     expect(useGameStore.getState().sessionEpoch).toBe(0);
+
     fireEvent.keyDown(screen.getByLabelText('Graine de la carte'), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Effacer et continuer' }));
+    await waitFor(() => expect(useGameStore.getState().sessionEpoch).toBe(1));
     expect(useGameStore.getState().newGameMode).toBe('campaign');
     expect(useGameStore.getState().selectedBotProfileId).toBe('connector');
     expect(useGameStore.getState().seedInput).toBe('77');
-    expect(useGameStore.getState().sessionEpoch).toBe(1);
+  });
+
+  it('opens a single dialog when Apply is double-clicked', async () => {
+    const engine = new GameEngine(640, 480, { gameMode: 'campaign' });
+    engine.generateMap(42);
+    useGameStore.setState({ engine, seedInput: '42' });
+
+    render(<><GameHUD /><DialogHost /></>);
+
+    fireEvent.change(screen.getByLabelText('Graine de la carte'), { target: { value: '77' } });
+    const apply = screen.getByRole('button', { name: /Appliquer/ });
+    fireEvent.click(apply);
+    fireEvent.click(apply);
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    // A queued second dialog would reappear once the first closes.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    // The guard is released: a later click opens a dialog again.
+    fireEvent.click(apply);
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
   });
 
   it('keeps the active world when Apply is used with the same seed', () => {
     const engine = makeEngine();
     useGameStore.setState({ engine, seedInput: String(engine.mapSeed) });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<GameHUD />);
     fireEvent.click(screen.getByRole('button', { name: /Appliquer/ }));
     fireEvent.keyDown(screen.getByLabelText('Graine de la carte'), { key: 'Enter' });
@@ -569,19 +598,22 @@ describe('GameHUD', () => {
     expect(screen.getByRole('button', { name: /Complexe/i })).toBeInTheDocument();
   });
 
-  it('only replaces the current campaign with a generated sandbox after confirmation', () => {
+  it('only replaces the current campaign with a generated sandbox after confirmation', async () => {
     const engine = new GameEngine(640, 480, { gameMode: 'campaign' });
     engine.generateMap(42);
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     useGameStore.setState({ engine, simulationTime: 0 });
-    render(<GameHUD />);
+    render(<><GameHUD /><DialogHost /></>);
 
     fireEvent.click(screen.getByRole('button', { name: 'Outils de simulation' }));
     fireEvent.click(screen.getByRole('button', { name: /Simple/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 
     expect(useGameStore.getState().engine).toBe(engine);
     expect(useGameStore.getState().sessionEpoch).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: /Simple/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Effacer et continuer' }));
+    await waitFor(() => expect(useGameStore.getState().sessionEpoch).toBe(1));
 
     const state = useGameStore.getState();
     expect(state.engine?.gameMode).toBe('sandbox');
