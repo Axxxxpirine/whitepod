@@ -25,12 +25,13 @@ export function Panel({
   children,
   ...rest
 }: PanelProps) {
+  const fill = elevated ? 'bg-console-raised' : 'bg-console';
   return (
     <div
       data-variant={variant}
       className={cn(
         'relative rounded-sm bg-grain text-ink shadow-panel',
-        elevated ? 'bg-console-raised' : 'bg-console',
+        fill,
         className,
       )}
       {...rest}
@@ -42,7 +43,7 @@ export function Panel({
             data-frame="dashed"
             className="pointer-events-none absolute inset-1 rounded-sm border border-dashed border-ink-faint"
           />
-          <span className="absolute right-2 top-1 font-mono text-kicker text-ink-muted">DEV</span>
+          <span className="absolute right-3 top-2 font-mono text-kicker text-ink-muted">DEV</span>
         </>
       )}
       {children}
@@ -51,9 +52,13 @@ export function Panel({
           aria-hidden="true"
           data-arrow={arrow}
           className={cn(
-            // Outline on the two outer edges only, no shadow: the inner half hides in the panel.
-            'absolute left-1/2 size-2 -translate-x-1/2 rotate-45 bg-console',
-            arrow === 'top' ? '-top-1 border-l border-t border-black' : '-bottom-1 border-b border-r border-black',
+            // Clipped to the outer half (never paints over the panel or its content), outline on
+            // the two outer edges only, no shadow.
+            'absolute left-1/2 size-2 -translate-x-1/2 rotate-45',
+            fill,
+            arrow === 'top'
+              ? '-top-1 border-l border-t border-black [clip-path:polygon(0_0,100%_0,0_100%)]'
+              : '-bottom-1 border-b border-r border-black [clip-path:polygon(100%_100%,100%_0,0_100%)]',
           )}
         />
       )}

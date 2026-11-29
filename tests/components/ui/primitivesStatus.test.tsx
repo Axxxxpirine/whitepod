@@ -78,6 +78,20 @@ describe('Panel', () => {
     expect(arrow.className).not.toContain('shadow-panel');
     expect(arrow.className).toContain('border-t');
   });
+  it('clips the arrow to its outer half and follows the panel fill', () => {
+    const { container, rerender } = render(<Panel variant="floating" arrow="bottom">x</Panel>);
+    let arrow = container.querySelector('[data-arrow="bottom"]')!;
+    expect(arrow.className).toContain('clip-path');
+    expect(arrow.className).toContain('bg-console');
+    rerender(<Panel variant="floating" arrow="top" elevated>x</Panel>);
+    arrow = container.querySelector('[data-arrow="top"]')!;
+    expect(arrow.className).toContain('clip-path');
+    expect(arrow.className).toContain('bg-console-raised');
+  });
+  it('keeps the DEV tag off the dashed frame line', () => {
+    render(<Panel variant="dev">x</Panel>);
+    expect(screen.getByText('DEV').className).toContain('top-2');
+  });
   it('draws the arrow only on floating panels', () => {
     const { container, rerender } = render(<Panel variant="floating" arrow="bottom">x</Panel>);
     expect(container.querySelector('[data-arrow="bottom"]')).not.toBeNull();
