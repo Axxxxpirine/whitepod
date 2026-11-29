@@ -9,6 +9,8 @@ export interface PersistedSettings {
   readonly sfxVolume: number;
   /** Chosen UI size multiplier, within DESIGN_TOKENS.uiScale bounds. */
   readonly uiScale: number;
+  /** Continuous scrolls (trackpad, smooth-scrolling mouse) pan the map instead of zooming. */
+  readonly twoFingerPan: boolean;
 }
 
 interface PersistedSettingsV1Payload {
@@ -27,12 +29,15 @@ interface PersistedSettingsV3Payload {
   readonly musicVolume: number;
   readonly sfxVolume: number;
   readonly uiScale?: unknown;
+  /** Added after v3 shipped: optional, absent means false. */
+  readonly twoFingerPan?: unknown;
 }
 
 const DEFAULT_SETTINGS: PersistedSettings = {
   musicVolume: 0.5,
   sfxVolume: 0.7,
   uiScale: DESIGN_TOKENS.uiScale.default,
+  twoFingerPan: false,
 };
 
 function getStorage(): Storage | null {
@@ -109,6 +114,7 @@ export function loadPersistedSettings(): PersistedSettings {
         musicVolume: clampMusicVolume(parsed.musicVolume),
         sfxVolume: clampSfxVolume(parsed.sfxVolume),
         uiScale: clampUiScale(parsed.uiScale),
+        twoFingerPan: parsed.twoFingerPan === true,
       };
     }
 
@@ -117,6 +123,7 @@ export function loadPersistedSettings(): PersistedSettings {
         musicVolume: clampMusicVolume(parsed.musicVolume),
         sfxVolume: clampSfxVolume(parsed.sfxVolume),
         uiScale: DEFAULT_SETTINGS.uiScale,
+        twoFingerPan: DEFAULT_SETTINGS.twoFingerPan,
       };
     }
 
@@ -125,6 +132,7 @@ export function loadPersistedSettings(): PersistedSettings {
         musicVolume: clampMusicVolume(parsed.musicVolume),
         sfxVolume: DEFAULT_SETTINGS.sfxVolume,
         uiScale: DEFAULT_SETTINGS.uiScale,
+        twoFingerPan: DEFAULT_SETTINGS.twoFingerPan,
       };
       savePersistedSettings(migrated);
       return migrated;
@@ -147,6 +155,7 @@ export function savePersistedSettings(settings: PersistedSettings): void {
     musicVolume: clampMusicVolume(settings.musicVolume),
     sfxVolume: clampSfxVolume(settings.sfxVolume),
     uiScale: clampUiScale(settings.uiScale),
+    twoFingerPan: settings.twoFingerPan,
   };
 
   try {

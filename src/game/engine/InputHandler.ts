@@ -2,8 +2,15 @@ import type { GameEngine } from './GameEngine';
 import { ResourceType, type BuildingId, type Direction, type SelectedTool, type TileCoord } from '../types';
 import { screenToGrid } from './CoordinateTransform';
 import { isInBounds } from '../data/coords';
-import { ZOOM_STEP_FACTOR } from './Viewport';
-import { WheelGestureClassifier, type WheelSample } from '../input/wheelGesture';
+import { WheelGestureClassifier, type WheelOptions, type WheelSample } from '../input/wheelGesture';
+
+/** A left-button press in selection mode becomes a map drag past this distance, in screen pixels. */
+const DRAG_PAN_THRESHOLD_PX = 4;
+
+export interface InputHandlerOptions {
+  /** Read on every wheel event, so a settings change applies at once. */
+  readonly wheelOptions?: () => WheelOptions;
+}
 
 export class InputHandler {
   private readonly engine: GameEngine;
@@ -11,6 +18,9 @@ export class InputHandler {
   private readonly getBuildingRotation: () => Direction;
   private isPanning = false;
   private readonly wheelGestures = new WheelGestureClassifier();
+  private readonly wheelOptions: () => WheelOptions;
+  /** Where a left-button press in selection mode started, until it turns into a drag or ends. */
+  private dragStart: { x: number; y: number } | null = null;
   private readonly unsubscribeViewport: () => void;
   private pointer: { x: number; y: number } | null = null;
   private hoveredTile: TileCoord | null = null;
@@ -31,8 +41,10 @@ export class InputHandler {
     engine: GameEngine,
     getSelectedTool: () => SelectedTool,
     getBuildingRotation: () => Direction,
+    options: InputHandlerOptions = {},
   ) {
     this.engine = engine;
+    this.wheelOptions = options.wheelOptions ?? (() => ({ twoFingerPan: false }));
     this.getSelectedTool = getSelectedTool;
     this.getBuildingRotation = getBuildingRotation;
     this.unsubscribeViewport = engine.subscribe((kind) => {
@@ -88,13 +100,17 @@ export class InputHandler {
 
     if (button !== 0) return;
 
+    const selectedTool = this.getSelectedTool();
+    // In selection mode, the left button also drags the map: the only way to pan with a trackpad
+    // click when two fingers zoom. The click still selects, the drag starts past a threshold.
+    if (selectedTool.kind === 'select') this.dragStart = { x: screenX, y: screenY };
+
     const coord = screenToGrid(this.engine.viewport, screenX, screenY);
     if (!isInBounds(coord.x, coord.y)) {
       this.onOutOfGridClick?.();
       return;
     }
 
-    const selectedTool = this.getSelectedTool();
     if (selectedTool.kind === 'select') {
       if (!this.engine.grid.isRevealed(coord.x, coord.y)) {
         this.onBuildingSelected?.(null);
@@ -157,6 +173,16 @@ export class InputHandler {
   }
 
   onPointerMove(screenX: number, screenY: number): void {
+    if (
+      this.dragStart &&
+      !this.isPanning &&
+      Math.hypot(screenX - this.dragStart.x, screenY - this.dragStart.y) > DRAG_PAN_THRESHOLD_PX
+    ) {
+      // Pan from the press point, so the ground grabbed stays under the cursor.
+      this.isPanning = true;
+      this.lastPanX = this.dragStart.x;
+      this.lastPanY = this.dragStart.y;
+    }
     if (this.isPanning) {
       const dx = screenX - this.lastPanX;
       const dy = screenY - this.lastPanY;
@@ -184,23 +210,25 @@ export class InputHandler {
 
   onPointerUp(): void {
     this.isPanning = false;
+    this.dragStart = null;
   }
 
   onPointerLeave(): void {
     this.pointer = null;
     this.isPanning = false;
+    this.dragStart = null;
     this.hoveredTile = null;
     this.onHoverChange?.(null);
   }
 
-  /** Wheel notches zoom smoothly toward the cursor, a pinch zooms exactly, a trackpad scroll pans. */
+  /** The wheel zooms smoothly toward the cursor, a pinch zooms exactly, two fingers pan if the player chose it. */
   onWheel(screenX: number, screenY: number, sample: WheelSample): void {
-    const intent = this.wheelGestures.classify(sample);
+    const intent = this.wheelGestures.classify(sample, this.wheelOptions());
     if (!intent) return;
     const { viewport } = this.engine;
     switch (intent.kind) {
       case 'zoom':
-        viewport.zoomSmoothlyAt(screenX, screenY, Math.pow(ZOOM_STEP_FACTOR, intent.notches));
+        viewport.zoomSmoothlyAt(screenX, screenY, intent.factor);
         break;
       case 'pinch':
         viewport.zoomAt(screenX, screenY, intent.factor);

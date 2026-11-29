@@ -9,6 +9,8 @@ export function HelpCard() {
         <span>zoomer</span>
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Key>Glisser</Key>
+        <span>ou</span>
         <Key>Clic droit</Key>
         <span>ou</span>
         <Key>WASD</Key>

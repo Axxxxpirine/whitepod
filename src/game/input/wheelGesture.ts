@@ -1,11 +1,12 @@
+import { ZOOM_STEP_FACTOR } from '../engine/Viewport';
+
 /**
- * Tells a mouse wheel from a trackpad scroll, so the wheel zooms and two fingers pan.
+ * Turns wheel events into camera intents: by default every wheel zooms, like most games and maps.
  *
- * Browsers report both as `wheel` events in pixels. Delta size alone misleads: on macOS a mouse
- * notch starts around 4 px and only grows with acceleration, so the first notches looked like a
- * trackpad and panned the map before the zoom kicked in. The classifier reads the signals a mouse
- * leaves from its first notch, and decides once per gesture: a trackpad swipe that speeds up keeps
- * panning, a wheel keeps zooming.
+ * A browser cannot reliably tell a mouse from a trackpad: both arrive as pixel `wheel` events, and
+ * a mouse with smooth scrolling (Logitech Logi Options+) sends each notch as a burst of small
+ * deltas, exactly like a two-finger scroll. Zooming on every wheel works for all of them; players
+ * who prefer two fingers to pan turn on `twoFingerPan`, and a classic mouse wheel still zooms then.
  */
 
 export interface WheelSample {
@@ -15,10 +16,15 @@ export interface WheelSample {
   readonly deltaMode: number;
   readonly ctrlKey: boolean;
   readonly shiftKey: boolean;
-  /** Legacy `WheelEvent.wheelDeltaY` (Chrome, Safari, Firefox): 120 per notch for a mouse. */
+  /** Legacy `WheelEvent.wheelDeltaY` (Chrome, Safari, Firefox): 120 per notch for a classic mouse. */
   readonly wheelDeltaY?: number;
   /** Event time in milliseconds. */
   readonly timeStamp: number;
+}
+
+export interface WheelOptions {
+  /** Continuous scrolls (trackpad, smooth-scrolling mouse) pan instead of zooming. */
+  readonly twoFingerPan: boolean;
 }
 
 /** Reads a DOM wheel event, `deltaMode` first: Firefox reports pixels once the deltas are read. */
@@ -37,68 +43,60 @@ export function wheelSampleOf(event: WheelEvent): WheelSample {
 }
 
 export type WheelIntent =
-  /** `notches` > 0 zooms in. */
-  | { readonly kind: 'zoom'; readonly notches: number }
-  /** Trackpad pinch: an exact factor, applied as is. */
+  /** Eased zoom by `factor` (> 1 zooms in): notches that follow add up. */
+  | { readonly kind: 'zoom'; readonly factor: number }
+  /** Trackpad pinch: an exact factor, applied at once. */
   | { readonly kind: 'pinch'; readonly factor: number }
   | { readonly kind: 'pan'; readonly dx: number; readonly dy: number };
 
 /** Events closer than this belong to the same gesture (trackpad momentum included). */
 const GESTURE_GAP_MS = 200;
-/** Chrome on macOS: a mouse notch is a multiple of this delta. */
-const MAC_CHROME_NOTCH_DELTA = 4.000244140625;
-/** Smallest pixel delta that only a mouse notch produces at the start of a gesture (Windows, Linux). */
-const LARGE_NOTCH_DELTA = 50;
-const PIXELS_PER_NOTCH = 100;
 const LINES_PER_NOTCH = 3;
 const WHEEL_DELTA_PER_NOTCH = 120;
 const MAX_NOTCHES_PER_EVENT = 3;
+/**
+ * Zoom of a continuous scroll per pixel, in natural log: a Logitech smooth notch (≈ 340 px) zooms
+ * about ×1.22, a 300 px trackpad swipe ×1.2.
+ */
+const CONTINUOUS_ZOOM_PER_PIXEL = 0.0006;
 const PINCH_BASE = 1.01;
 
-/** Signals that only a mouse wheel produces, at any point of a gesture. */
-function hasMouseSignature(sample: WheelSample): boolean {
-  if (sample.deltaMode !== 0) return true;
-  const { deltaX, deltaY, wheelDeltaY } = sample;
-  if (deltaX === 0 && deltaY !== 0 && Math.abs(deltaY) % MAC_CHROME_NOTCH_DELTA === 0) return true;
-  // A trackpad's legacy wheelDelta is -3 × deltaY; a mouse's counts notches of 120.
-  return (
-    wheelDeltaY !== undefined &&
-    Math.abs(wheelDeltaY) >= WHEEL_DELTA_PER_NOTCH &&
-    Math.abs(wheelDeltaY + 3 * deltaY) > 1.5
-  );
+/** A classic wheel notch: lines, pages, or the legacy wheelDelta counting notches of 120. */
+function notchCountOf(sample: WheelSample, delta: number): number | null {
+  if (sample.deltaMode === 1) return Math.abs(delta) / LINES_PER_NOTCH;
+  if (sample.deltaMode === 2) return 1;
+  const { wheelDeltaY } = sample;
+  if (sample.deltaX === 0 && wheelDeltaY !== undefined && wheelDeltaY !== 0 && wheelDeltaY % WHEEL_DELTA_PER_NOTCH === 0) {
+    return Math.abs(wheelDeltaY) / WHEEL_DELTA_PER_NOTCH;
+  }
+  return null;
 }
 
-function notchesOf(sample: WheelSample, delta: number): number {
-  let count: number;
-  if (sample.wheelDeltaY !== undefined && Math.abs(sample.wheelDeltaY) >= WHEEL_DELTA_PER_NOTCH) {
-    count = Math.abs(sample.wheelDeltaY) / WHEEL_DELTA_PER_NOTCH;
-  } else if (sample.deltaMode === 1) {
-    count = Math.abs(delta) / LINES_PER_NOTCH;
-  } else if (sample.deltaMode === 2) {
-    count = 1;
-  } else {
-    count = Math.abs(delta) / PIXELS_PER_NOTCH;
-  }
-  const clamped = Math.min(MAX_NOTCHES_PER_EVENT, Math.max(1, count));
-  return delta < 0 ? clamped : -clamped;
+/** Zoom factor for a wheel delta (pixels, lines or pages per `deltaMode`); negative deltas zoom in. */
+function zoomFactorOf(sample: WheelSample, delta: number): number {
+  const maxLog = MAX_NOTCHES_PER_EVENT * Math.log(ZOOM_STEP_FACTOR);
+  const notches = notchCountOf(sample, delta);
+  const magnitude =
+    notches !== null
+      ? Math.min(MAX_NOTCHES_PER_EVENT, Math.max(1, notches)) * Math.log(ZOOM_STEP_FACTOR)
+      : Math.min(maxLog, Math.abs(delta) * CONTINUOUS_ZOOM_PER_PIXEL);
+  return Math.exp(delta < 0 ? magnitude : -magnitude);
 }
 
 export class WheelGestureClassifier {
   private gesture: 'zoom' | 'pan' | null = null;
   private lastTimeStamp = Number.NEGATIVE_INFINITY;
 
-  classify(sample: WheelSample): WheelIntent | null {
+  classify(sample: WheelSample, options: WheelOptions = { twoFingerPan: false }): WheelIntent | null {
     const isNewGesture = sample.timeStamp - this.lastTimeStamp > GESTURE_GAP_MS;
     this.lastTimeStamp = sample.timeStamp;
     if (isNewGesture) this.gesture = null;
 
-    const mouse = hasMouseSignature(sample);
-
     if (sample.ctrlKey) {
-      // Ctrl + wheel on Windows sends 100 px notches: a pinch formula would jump ×0.37 at once.
       if (sample.deltaY === 0) return null;
-      if (mouse || Math.abs(sample.deltaY) >= LARGE_NOTCH_DELTA) {
-        return { kind: 'zoom', notches: notchesOf(sample, sample.deltaY) };
+      // Ctrl + wheel on Windows sends 100 px notches: the pinch formula would jump ×0.37 at once.
+      if (notchCountOf(sample, sample.deltaY) !== null) {
+        return { kind: 'zoom', factor: zoomFactorOf(sample, sample.deltaY) };
       }
       return { kind: 'pinch', factor: Math.pow(PINCH_BASE, -sample.deltaY) };
     }
@@ -107,19 +105,16 @@ export class WheelGestureClassifier {
       // With Shift held, macOS and Chrome turn a vertical wheel into a horizontal one (deltaY 0).
       const delta = sample.deltaY !== 0 ? sample.deltaY : sample.deltaX;
       if (delta === 0) return null;
-      return { kind: 'zoom', notches: notchesOf(sample, delta) };
+      return { kind: 'zoom', factor: zoomFactorOf(sample, delta) };
     }
 
-    if (this.gesture === null) {
-      this.gesture = mouse || Math.abs(sample.deltaY) >= LARGE_NOTCH_DELTA ? 'zoom' : 'pan';
-    } else if (this.gesture === 'pan' && mouse) {
-      this.gesture = 'zoom';
+    if (options.twoFingerPan) {
+      // Decided once per gesture: a swipe whose delta happens to look like a notch keeps panning.
+      this.gesture ??= notchCountOf(sample, sample.deltaY) !== null ? 'zoom' : 'pan';
+      if (this.gesture === 'pan') return { kind: 'pan', dx: sample.deltaX, dy: sample.deltaY };
     }
 
-    if (this.gesture === 'zoom') {
-      if (sample.deltaY === 0) return null;
-      return { kind: 'zoom', notches: notchesOf(sample, sample.deltaY) };
-    }
-    return { kind: 'pan', dx: sample.deltaX, dy: sample.deltaY };
+    if (sample.deltaY === 0) return null;
+    return { kind: 'zoom', factor: zoomFactorOf(sample, sample.deltaY) };
   }
 }

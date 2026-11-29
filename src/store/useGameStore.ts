@@ -7,6 +7,7 @@ import {
   getDefaultSettings,
   loadPersistedSettings,
   savePersistedSettings,
+  type PersistedSettings,
 } from '@/game/persistence/settingsStorage';
 import type { ActionLogger } from '@/game/persistence/actionLogger';
 import type { BeltPlacementPreviewModel } from '@/game/renderer/placementPreviewModel';
@@ -34,6 +35,8 @@ interface GameState {
   uiScale: number;
   /** Scale actually applied after automatic reduction to fit the window (not persisted). */
   effectiveUiScale: number;
+  /** Trackpad and smooth-scrolling wheels pan the map instead of zooming (persisted). */
+  twoFingerPan: boolean;
   selectedTool: SelectedTool;
   hoverTile: { x: number; y: number } | null;
   selectedBuildingId: BuildingId | null;
@@ -75,6 +78,7 @@ interface GameState {
   setMusicVolume: (value: number) => void;
   setSfxVolume: (value: number) => void;
   setUiScale: (value: number) => void;
+  setTwoFingerPan: (value: boolean) => void;
   setEffectiveUiScale: (value: number) => void;
   setSelectedTool: (tool: SelectedTool) => void;
   setHoverTile: (tile: { x: number; y: number } | null) => void;
@@ -114,6 +118,17 @@ interface GameState {
 const loadedSettings = loadPersistedSettings();
 const defaultSettings = getDefaultSettings();
 
+/** Saves every persisted setting, with `patch` applied over the current state. */
+function persistSettings(state: GameState, patch: Partial<PersistedSettings>): void {
+  savePersistedSettings({
+    musicVolume: state.musicVolume,
+    sfxVolume: state.sfxVolume,
+    uiScale: state.uiScale,
+    twoFingerPan: state.twoFingerPan,
+    ...patch,
+  });
+}
+
 export const useGameStore = create<GameState>((set, get) => ({
   engine: null,
   simulationTime: 0,
@@ -123,6 +138,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   sfxVolume: loadedSettings.sfxVolume ?? defaultSettings.sfxVolume,
   uiScale: loadedSettings.uiScale ?? defaultSettings.uiScale,
   effectiveUiScale: loadedSettings.uiScale ?? defaultSettings.uiScale,
+  twoFingerPan: loadedSettings.twoFingerPan ?? defaultSettings.twoFingerPan,
   selectedTool: { kind: 'select' },
   hoverTile: null,
   selectedBuildingId: null,
@@ -158,25 +174,26 @@ export const useGameStore = create<GameState>((set, get) => ({
   setMusicVolume: (value) =>
     set((state) => {
       const musicVolume = Math.min(1, Math.max(0, value));
-      savePersistedSettings({ musicVolume, sfxVolume: state.sfxVolume, uiScale: state.uiScale });
+      persistSettings(state, { musicVolume });
       return { musicVolume };
     }),
   setSfxVolume: (value) =>
     set((state) => {
       const sfxVolume = Math.min(1, Math.max(0, value));
-      savePersistedSettings({ musicVolume: state.musicVolume, sfxVolume, uiScale: state.uiScale });
+      persistSettings(state, { sfxVolume });
       return { sfxVolume };
     }),
   setUiScale: (value) =>
     set((state) => {
       const uiScale = clampUiScale(value);
-      savePersistedSettings({
-        musicVolume: state.musicVolume,
-        sfxVolume: state.sfxVolume,
-        uiScale,
-      });
+      persistSettings(state, { uiScale });
       // Until the HUD measures again, the new choice applies as is.
       return { uiScale, effectiveUiScale: uiScale };
+    }),
+  setTwoFingerPan: (value) =>
+    set((state) => {
+      persistSettings(state, { twoFingerPan: value });
+      return { twoFingerPan: value };
     }),
   setEffectiveUiScale: (value) => set({ effectiveUiScale: value }),
   setSelectedTool: (tool) =>

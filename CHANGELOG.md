@@ -12,7 +12,7 @@ All notable changes to Whitepod will be documented in this file.
 
 ### Fixed
 
-- Mouse wheel zoom: the first notches of a macOS mouse wheel panned the map before zooming, and a fast trackpad swipe zoomed instead of panning. The wheel is now told from the trackpad from its first event and per gesture, and each notch (or zoom key press) eases the camera toward the cursor instead of jumping.
+- Mouse wheel zoom: the wheel panned the map instead of zooming with smooth-scrolling mice (Logitech Logi Options+ sends each notch as a burst of small deltas, like a trackpad) and with the first notches of a macOS mouse. Every wheel and two-finger scroll now zooms, like most games and maps, easing the camera toward the cursor; a pinch zooms exactly. The left button drags the map in selection mode, and a "Deux doigts déplacent" setting lets trackpad players pan with two fingers (a classic wheel still zooms).
 
 ### Removed
 

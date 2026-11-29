@@ -375,6 +375,7 @@ export function GameCanvas() {
         engine,
         () => useGameStore.getState().selectedTool,
         () => useGameStore.getState().currentBuildingRotation,
+        { wheelOptions: () => ({ twoFingerPan: useGameStore.getState().twoFingerPan }) },
       );
       
       keyboardHandler = new KeyboardHandler(engine);
