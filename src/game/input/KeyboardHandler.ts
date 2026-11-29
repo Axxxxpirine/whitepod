@@ -1,6 +1,7 @@
 import type { GameEngine } from '../engine/GameEngine';
 import { GRID_HEIGHT, GRID_WIDTH, TILE_SIZE } from '../constants';
 import { digitOf } from './keyboardShortcuts';
+import { ZOOM_STEP_FACTOR } from '../engine/Viewport';
 
 export interface KeyboardState {
   keysPressed: Set<string>;
@@ -185,21 +186,16 @@ export class KeyboardHandler {
   }
 
   private zoomIn(): void {
-    const factor = 1.1;
-    this.engine.viewport.zoomAt(
-      this.engine.viewport.screenWidth / 2,
-      this.engine.viewport.screenHeight / 2,
-      factor
-    );
+    this.zoomAtScreenCenter(ZOOM_STEP_FACTOR);
   }
 
   private zoomOut(): void {
-    const factor = 1 / 1.1;
-    this.engine.viewport.zoomAt(
-      this.engine.viewport.screenWidth / 2,
-      this.engine.viewport.screenHeight / 2,
-      factor
-    );
+    this.zoomAtScreenCenter(1 / ZOOM_STEP_FACTOR);
+  }
+
+  private zoomAtScreenCenter(factor: number): void {
+    const { viewport } = this.engine;
+    viewport.zoomSmoothlyAt(viewport.screenWidth / 2, viewport.screenHeight / 2, factor);
   }
 
   getKeyboardState(): KeyboardState {

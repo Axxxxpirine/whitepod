@@ -16,6 +16,12 @@ export interface ViewportSnapshot {
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 const VIEWPORT_PADDING = 2;
+/** Zoom factor of one wheel notch or one zoom key press. */
+export const ZOOM_STEP_FACTOR = 1.15;
+/** Exponential easing rate of the smooth zoom, per second: 95 % of the way in about 0.17 s. */
+const ZOOM_EASING_RATE = 18;
+/** Below this log-distance to the target, the smooth zoom lands on it. */
+const ZOOM_SNAP_LOG_DISTANCE = 0.002;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -28,6 +34,10 @@ export class Viewport {
   screenWidth: number;
   screenHeight: number;
   private readonly onChange: (() => void) | null;
+  /** Zoom the smooth zoom eases toward, null when idle. */
+  private zoomTarget: number | null = null;
+  private zoomAnchorX = 0;
+  private zoomAnchorY = 0;
 
   constructor(screenWidth: number, screenHeight: number, onChange: (() => void) | null = null) {
     this.screenWidth = screenWidth;
@@ -67,8 +77,40 @@ export class Viewport {
     this.onChange?.();
   }
 
+  /** Zooms at once by `factor`, keeping the world point under the screen point fixed. */
   zoomAt(screenX: number, screenY: number, factor: number): void {
-    const newZoom = clamp(this.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    this.zoomTarget = null;
+    this.setZoomAt(screenX, screenY, clamp(this.zoom * factor, MIN_ZOOM, MAX_ZOOM));
+  }
+
+  /**
+   * Starts or extends an eased zoom by `factor` toward the screen point: notches that arrive
+   * while it runs add up on the target, and `advance` moves the camera each frame.
+   */
+  zoomSmoothlyAt(screenX: number, screenY: number, factor: number): void {
+    const target = clamp((this.zoomTarget ?? this.zoom) * factor, MIN_ZOOM, MAX_ZOOM);
+    this.zoomAnchorX = screenX;
+    this.zoomAnchorY = screenY;
+    this.zoomTarget = target === this.zoom ? null : target;
+  }
+
+  get isZoomAnimating(): boolean {
+    return this.zoomTarget !== null;
+  }
+
+  /** Moves the smooth zoom one frame forward. Exponential easing in log space: frame-rate independent. */
+  advance(dtSeconds: number): void {
+    const target = this.zoomTarget;
+    if (target === null || dtSeconds <= 0) return;
+    const logZoom = Math.log(this.zoom);
+    const logTarget = Math.log(target);
+    const nextLog = logZoom + (logTarget - logZoom) * (1 - Math.exp(-ZOOM_EASING_RATE * dtSeconds));
+    const lands = Math.abs(logTarget - nextLog) < ZOOM_SNAP_LOG_DISTANCE;
+    if (lands) this.zoomTarget = null;
+    this.setZoomAt(this.zoomAnchorX, this.zoomAnchorY, lands ? target : Math.exp(nextLog));
+  }
+
+  private setZoomAt(screenX: number, screenY: number, newZoom: number): void {
     if (newZoom === this.zoom) return;
 
     // Keep the world point under the cursor fixed
@@ -99,6 +141,7 @@ export class Viewport {
   }
 
   restore(snapshot: ViewportSnapshot): void {
+    this.zoomTarget = null;
     const nextCenterX = clamp(snapshot.centerX, 0, GRID_WIDTH * TILE_SIZE);
     const nextCenterY = clamp(snapshot.centerY, 0, GRID_HEIGHT * TILE_SIZE);
     const nextZoom = clamp(snapshot.zoom, MIN_ZOOM, MAX_ZOOM);

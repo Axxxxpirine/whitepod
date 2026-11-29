@@ -4,6 +4,11 @@ import { GameEngine } from '@/game/engine/GameEngine';
 import { TILE_SIZE } from '@/game/constants';
 import { Direction, ResourceType, TileType, type SelectedTool } from '@/game/types';
 import { SOLAR_PANEL_BUILDING_TYPE_ID } from '@/game/data/buildingCatalog';
+import type { WheelSample } from '@/game/input/wheelGesture';
+
+function wheel(partial: Partial<WheelSample>): WheelSample {
+  return { deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, shiftKey: false, timeStamp: 0, ...partial };
+}
 
 function makeEngine() {
   const engine = new GameEngine(640, 480);
@@ -95,7 +100,7 @@ describe('InputHandler', () => {
     const handler = new InputHandler(engine, () => ({ kind: 'select' }), () => Direction.North);
     handler.setHoverCallback(hover);
     handler.onPointerMove(320, 240);
-    handler.onWheel(320, 240, TILE_SIZE, 0, false, 0);
+    handler.onWheel(320, 240, wheel({ deltaX: TILE_SIZE }));
     expect(hover).toHaveBeenLastCalledWith({ x: 1, y: 0 });
     engine.viewport.pan(0, TILE_SIZE);
     expect(hover).toHaveBeenLastCalledWith({ x: 1, y: 1 });
@@ -175,9 +180,31 @@ describe('InputHandler', () => {
     const handler = new InputHandler(engine, getSelectedTool, () => Direction.North);
     const initialZoom = engine.viewport.zoom;
 
-    handler.onWheel(320, 240, 0, -100, true, 0);
+    handler.onWheel(320, 240, wheel({ deltaY: -10, ctrlKey: true }));
 
     expect(engine.viewport.zoom).toBeGreaterThan(initialZoom);
+  });
+
+  it('zooms from the first macOS mouse notch without panning the map first', () => {
+    const handler = new InputHandler(engine, () => ({ kind: 'select' }), () => Direction.North);
+    const { centerX, centerY } = engine.viewport;
+
+    handler.onWheel(320, 240, wheel({ deltaY: -4.000244140625, wheelDeltaY: 120 }));
+    engine.viewport.advance(1);
+
+    expect(engine.viewport.zoom).toBeCloseTo(1.15, 6);
+    expect(engine.viewport.centerX).toBeCloseTo(centerX, 6);
+    expect(engine.viewport.centerY).toBeCloseTo(centerY, 6);
+  });
+
+  it('pans with a trackpad two-finger scroll', () => {
+    const handler = new InputHandler(engine, () => ({ kind: 'select' }), () => Direction.North);
+    const { centerY } = engine.viewport;
+
+    handler.onWheel(320, 240, wheel({ deltaX: 0.5, deltaY: 12, wheelDeltaY: -36 }));
+
+    expect(engine.viewport.zoom).toBe(1);
+    expect(engine.viewport.centerY).toBe(centerY + 12);
   });
 
   it('leaves building mode after a successful building placement', () => {

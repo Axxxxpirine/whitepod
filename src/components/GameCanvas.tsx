@@ -22,6 +22,7 @@ import { InputHandler } from '@/game/engine/InputHandler';
 import { BeltToolController } from '@/game/engine/BeltToolController';
 import { popCancelStack } from '@/game/input/CancelStack';
 import { deleteSelectedBuilding } from '@/game/input/deleteSelection';
+import { wheelSampleOf } from '@/game/input/wheelGesture';
 import {
   acquireSessionWriter,
   createSessionId,
@@ -474,7 +475,7 @@ export function GameCanvas() {
       };
       handleWheel = (e) => {
         e.preventDefault();
-        currentInputHandler.onWheel(e.offsetX, e.offsetY, e.deltaX, e.deltaY, e.ctrlKey, e.deltaMode, e.shiftKey);
+        currentInputHandler.onWheel(e.offsetX, e.offsetY, wheelSampleOf(e));
       };
       handleKeyDown = (e) => {
         const target = e.target;
@@ -543,6 +544,8 @@ export function GameCanvas() {
 
       let lastClockUpdateAt = Number.NEGATIVE_INFINITY;
       app.ticker.add((ticker) => {
+        // The camera eases even while the simulation is paused or catching up offline.
+        engine.viewport.advance(ticker.deltaMS / 1000);
         const state = useGameStore.getState();
         if (!offline?.active || document.hidden) {
           return;

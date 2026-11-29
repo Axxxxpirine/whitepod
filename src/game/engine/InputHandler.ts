@@ -2,12 +2,15 @@ import type { GameEngine } from './GameEngine';
 import { ResourceType, type BuildingId, type Direction, type SelectedTool, type TileCoord } from '../types';
 import { screenToGrid } from './CoordinateTransform';
 import { isInBounds } from '../data/coords';
+import { ZOOM_STEP_FACTOR } from './Viewport';
+import { WheelGestureClassifier, type WheelSample } from '../input/wheelGesture';
 
 export class InputHandler {
   private readonly engine: GameEngine;
   private readonly getSelectedTool: () => SelectedTool;
   private readonly getBuildingRotation: () => Direction;
   private isPanning = false;
+  private readonly wheelGestures = new WheelGestureClassifier();
   private readonly unsubscribeViewport: () => void;
   private pointer: { x: number; y: number } | null = null;
   private hoveredTile: TileCoord | null = null;
@@ -190,21 +193,22 @@ export class InputHandler {
     this.onHoverChange?.(null);
   }
 
-  onWheel(screenX: number, screenY: number, deltaX: number, deltaY: number, ctrlKey: boolean, deltaMode: number, shiftKey: boolean = false): void {
-    if (ctrlKey) {
-      const factor = Math.pow(1.01, -deltaY);
-      this.engine.viewport.zoomAt(screenX, screenY, factor);
-    } else if (shiftKey) {
-      // With Shift held, macOS and Chrome turn a vertical wheel into a horizontal one (deltaY 0).
-      const delta = deltaY !== 0 ? deltaY : deltaX;
-      if (delta === 0) return;
-      const factor = delta < 0 ? 1.1 : 0.9;
-      this.engine.viewport.zoomAt(screenX, screenY, factor);
-    } else if (deltaMode !== 0 || Math.abs(deltaY) >= 50) {
-      const factor = deltaY < 0 ? 1.1 : 0.9;
-      this.engine.viewport.zoomAt(screenX, screenY, factor);
-    } else {
-      this.engine.viewport.pan(deltaX, deltaY);
+  /** Wheel notches zoom smoothly toward the cursor, a pinch zooms exactly, a trackpad scroll pans. */
+  onWheel(screenX: number, screenY: number, sample: WheelSample): void {
+    const intent = this.wheelGestures.classify(sample);
+    if (!intent) return;
+    const { viewport } = this.engine;
+    switch (intent.kind) {
+      case 'zoom':
+        viewport.zoomSmoothlyAt(screenX, screenY, Math.pow(ZOOM_STEP_FACTOR, intent.notches));
+        break;
+      case 'pinch':
+        viewport.zoomAt(screenX, screenY, intent.factor);
+        break;
+      case 'pan':
+        viewport.pan(intent.dx, intent.dy);
+        break;
     }
   }
+
 }
