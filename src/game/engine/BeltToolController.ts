@@ -24,6 +24,7 @@ export class BeltToolController {
   private readonly getSelectedTool: () => SelectedTool;
   private readonly setPreview: (preview: BeltPlacementPreviewModel | null) => void;
   private pendingFrom: PendingFrom | null = null;
+  private onInvalidClick: ((building: Building) => void) | null = null;
 
   constructor(
     engine: GameEngine,
@@ -33,6 +34,17 @@ export class BeltToolController {
     this.engine = engine;
     this.getSelectedTool = getSelectedTool;
     this.setPreview = setPreview;
+  }
+
+  /** Called when a click lands on a building with no free port of the kind the click needs. */
+  setInvalidClickCallback(callback: ((building: Building) => void) | null): void {
+    this.onInvalidClick = callback;
+  }
+
+  /** Tells the player why nothing happened: a building was clicked but none of its ports can take the belt. */
+  private refuseClickOn(tile: TileCoord): void {
+    const building = this.engine.getBuildingAt(tile.x, tile.y);
+    if (building) this.onInvalidClick?.(building);
   }
 
   /** Tier of the active belt tool. */
@@ -65,7 +77,10 @@ export class BeltToolController {
     if (!this.pendingFrom) {
       // First click: select the source output port
       const from = this.getEndpointAtScreen(tile, PortKind.Output, clickWorld);
-      if (!from) return;
+      if (!from) {
+        this.refuseClickOn(tile);
+        return;
+      }
       this.pendingFrom = { from };
       this.setPreview(null);
     } else {
@@ -73,7 +88,11 @@ export class BeltToolController {
       const from = this.pendingFrom.from;
       const target = this.getEndpointAtScreen(tile, PortKind.Input, clickWorld, from);
       this.cancel();
-      if (!target || target.building === from.building) return;
+      if (!target) {
+        this.refuseClickOn(tile);
+        return;
+      }
+      if (target.building === from.building) return;
       this.engine.placeBelt(from, target, this.tier());
     }
   }
@@ -199,10 +218,12 @@ export class BeltToolController {
       return { building: building.id, port: availablePorts[0].id };
     }
 
-    const exactPorts = availablePorts.filter((candidate) =>
+    // A click on a port's tile picks among that tile's ports; anywhere else on the building
+    // (its middle, say) picks among all its free ports, instead of silently doing nothing.
+    const portsOnTile = availablePorts.filter((candidate) =>
       this.portOwnsTile(candidate, building, clickedTile),
     );
-    if (exactPorts.length === 0) return null;
+    const exactPorts = portsOnTile.length > 0 ? portsOnTile : availablePorts;
     if (exactPorts.length === 1) {
       return { building: building.id, port: exactPorts[0].id };
     }
