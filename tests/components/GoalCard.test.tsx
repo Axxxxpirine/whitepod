@@ -5,8 +5,9 @@ import { GameMode } from '@/game/data/gameMode';
 import { MILESTONES, getChapterTitle } from '@/game/data/milestoneCatalog';
 import { resourceStockKey } from '@/game/data/resourceStock';
 import { GameEngine } from '@/game/engine/GameEngine';
-import { chapterLabel, unlockLabels } from '@/game/ui/milestonePresentation';
-import { beltTypeIds } from '@/game/data/buildingCatalog';
+import { chapterLabel, unlockArt, unlockLabels } from '@/game/ui/milestonePresentation';
+import { BUILDING_SPRITE_PATHS } from '@/game/ui/spritePaths';
+import { BATTERY_BASIC_BUILDING_TYPE_ID, beltTypeIds } from '@/game/data/buildingCatalog';
 import { useGameStore } from '@/store/useGameStore';
 
 const FIRST = MILESTONES[0]!;
@@ -147,5 +148,19 @@ describe('milestone presentation', () => {
       'Convoyeur rapide',
       'Synthèse de CO₂',
     ]);
+  });
+});
+
+describe('unlockArt', () => {
+  it('gives the sprite of the first unlocked building that has one', () => {
+    const art = unlockArt({ buildings: [BATTERY_BASIC_BUILDING_TYPE_ID], recipes: [] });
+    expect(art).toBe(BUILDING_SPRITE_PATHS.get(BATTERY_BASIC_BUILDING_TYPE_ID));
+    expect(art).toContain('battery_basic');
+  });
+
+  it('is null for a belt tier, a recipe-only unlock or nothing', () => {
+    expect(unlockArt({ buildings: [...beltTypeIds('basic')], recipes: [] })).toBeNull();
+    expect(unlockArt({ buildings: [], recipes: ['x'] })).toBeNull();
+    expect(unlockArt({ buildings: [], recipes: [] })).toBeNull();
   });
 });

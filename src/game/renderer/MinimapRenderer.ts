@@ -134,6 +134,10 @@ export class MinimapRenderer {
     this.lastViewportKey = '';
   }
 
+  /**
+   * The DOM `MinimapFrame` follows the store through React, this follows it on the Pixi
+   * ticker: after a scale change the two can disagree for up to one frame. Accepted.
+   */
   private syncScale(): void {
     const scale = this.getScale();
     if (scale === this.scale) return;
