@@ -59,6 +59,7 @@
   --spacing-help:         18.75rem;
   --spacing-dev:          18.75rem;
   --spacing-tooltip:      21rem;
+  --spacing-slot:         4.375rem;
 
   --animate-light-breathe: light-breathe 2.4s ease-in-out infinite;
   --animate-light-blink: light-blink 0.9s steps(1, end) infinite;

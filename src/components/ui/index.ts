@@ -17,7 +17,7 @@ export { Toggle } from './Toggle';
 export { Slider } from './Slider';
 export { Select } from './Select';
 export { TextInput } from './TextInput';
-export { Slot } from './Slot';
+export { Slot, type SlotState } from './Slot';
 export { Tooltip } from './Tooltip';
 export { Toast } from './Toast';
 export { DialogHost } from './Dialog';

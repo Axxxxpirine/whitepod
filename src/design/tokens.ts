@@ -72,6 +72,8 @@ export const DESIGN_TOKENS = {
     help: 18.75,
     dev: 18.75,
     tooltip: 21,
+    // Side of a build-bar slot (a square, so it is `size-slot`, not a panel width).
+    slot: 4.375,
   },
   radius: { none: 0, sm: 2, md: 4, pill: 9999 },
   spacing: [2, 4, 8, 12, 16, 24, 32, 48, 64] as const,

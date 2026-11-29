@@ -7,7 +7,7 @@ import { useGameStore } from '@/store/useGameStore';
 import { BotControlsPanel } from './hud/bot/BotControlsPanel';
 import { SelectedBuildingPanel } from './hud/SelectedBuildingPanel';
 import { SelectedResourceTooltip } from './hud/SelectedResourceTooltip';
-import { BuildingPicker } from './hud/BuildingPicker';
+import { BuildBar } from './hud/BuildBar';
 import { GoalCard } from './hud/GoalCard';
 import { MinimapFrame } from './hud/MinimapFrame';
 import { StatusPanel } from './hud/StatusPanel';
@@ -187,10 +187,7 @@ export function GameHUD() {
           </div>
 
           <div className="pointer-events-auto justify-self-center">
-            <Panel className="flex flex-col items-center gap-2 px-3 py-2 text-ink">
-              <PanelHeading className="text-xs text-ink-muted">Construction</PanelHeading>
-              <BuildingPicker />
-            </Panel>
+            <BuildBar />
           </div>
 
           <div className="flex min-w-0 flex-col items-end gap-2 justify-self-end">

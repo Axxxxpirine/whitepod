@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { ChevronsUp, Eye, Factory, Flame, Hammer, Merge, MoveRight, Split, Zap } from 'lucide-react';
+import { ChevronsUp, createLucideIcon, Eye, Factory, Flame, Hammer, Merge, MoveRight, Split } from 'lucide-react';
 import {
   CONVERTER_BUILDING_TYPE_ID,
   EXTRACTOR_MK2_BUILDING_TYPE_ID,
@@ -17,11 +17,22 @@ export type ToolbarIcon =
   | { kind: 'sprite'; src: string }
   | { kind: 'lucide'; Icon: LucideIcon };
 
+/** Belt tool glyph: two rails with the direction of travel (24-unit grid of the mockup's 40-unit drawing). */
+const BeltGlyph = createLucideIcon('BeltGlyph', [
+  ['path', { d: 'M2.4 8.4h19.2M2.4 15.6h19.2', key: 'rails' }],
+  ['path', { d: 'M7.2 12l3-2.4v4.8zM14.4 12l3-2.4v4.8z', key: 'arrows' }],
+]);
+
+/** Energy link tool glyph: a bolt. */
+const EnergyLinkGlyph = createLucideIcon('EnergyLinkGlyph', [
+  ['path', { d: 'M13 2 4 14h7l-1 8 9-12h-7z', key: 'bolt' }],
+]);
+
 /** Fallback lucide icons for building/tool entries without a sprite. */
 const LUCIDE_FALLBACKS: ReadonlyMap<string, LucideIcon> = new Map([
   // Virtual tools
-  ['belt', MoveRight],
-  ['energy_link', Zap],
+  ['belt', BeltGlyph],
+  ['energy_link', EnergyLinkGlyph],
   // Buildings without a sprite
   [MERGER_BASIC_BUILDING_TYPE_ID, Merge],
   [WATCHTOWER_BUILDING_TYPE_ID, Eye],

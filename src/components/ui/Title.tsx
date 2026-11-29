@@ -2,7 +2,8 @@ import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
 type TitleProps = HTMLAttributes<HTMLHeadingElement> & {
-  as?: 'h2' | 'h3';
+  /** `p` for titles that must stay out of the page's heading outline (tooltips, which are always in the DOM). */
+  as?: 'h2' | 'h3' | 'p';
   size?: 'title' | 'tipTitle';
 };
 

@@ -159,6 +159,32 @@ export const toolbarEntries: readonly ToolbarEntry[] = [
   },
 ];
 
+const PROCESSOR_DESCRIPTION =
+  "Transforme les ressources reçues par convoyeur en un nouveau produit, en consommant de l'énergie.";
+
+/** One sentence per toolbar item, keyed by building type id, or by tool for the belt and the energy link. */
+const ENTRY_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
+  [EXTRACTOR_BUILDING_TYPE_ID, "Prélève les ressources d'un gisement et les envoie sur un convoyeur."],
+  [EXTRACTOR_MK2_BUILDING_TYPE_ID, "Extracteur amélioré : prélève deux fois plus vite, pour plus d'énergie consommée."],
+  [STORAGE_BUILDING_TYPE_ID, 'Reçoit les ressources des convoyeurs et les garde en réserve.'],
+  ['belt', "Glisse d'une sortie à une entrée pour tracer le chemin des ressources."],
+  [beltTypeId('fast', 'straight'), 'Convoyeur à plus grand débit, pour les flux chargés.'],
+  [SOLAR_PANEL_BUILDING_TYPE_ID, "Produit de l'énergie quand le soleil brille."],
+  [BATTERY_BASIC_BUILDING_TYPE_ID, "Garde le surplus d'énergie et le rend quand la production baisse."],
+  [FUEL_CELL_BUILDING_TYPE_ID, "Brûle de l'hydrogène et de l'oxygène pour produire du courant la nuit."],
+  [MERGER_BASIC_BUILDING_TYPE_ID, "Réunit jusqu'à trois convoyeurs en un seul."],
+  [SPLITTER_BASIC_BUILDING_TYPE_ID, 'Répartit un convoyeur entre trois sorties, une à la fois.'],
+  ['energy_link', "Relie deux bâtiments pour qu'ils partagent l'énergie du réseau."],
+  [WATCHTOWER_BUILDING_TYPE_ID, 'Dévoile la zone autour de la tour.'],
+  [CONVERTER_BUILDING_TYPE_ID, PROCESSOR_DESCRIPTION],
+  [SYNTHESIZER_BUILDING_TYPE_ID, PROCESSOR_DESCRIPTION],
+]);
+
+/** The sentence describing a toolbar item: a building type id, `'belt'` or `'energy_link'`. Empty when unknown. */
+export function entryDescription(key: string): string {
+  return ENTRY_DESCRIPTIONS.get(key) ?? '';
+}
+
 export function beltToolLabel(tier: BeltTier = 'basic'): string {
   return tier === 'fast' ? 'Convoyeur rapide' : 'Convoyeur';
 }

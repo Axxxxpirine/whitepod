@@ -11,6 +11,8 @@ type SlotProps = {
   art?: ReactNode;
   cost?: ReactNode;
   label: string;
+  /** Id of the tooltip describing the slot. */
+  describedBy?: string;
   onSelect: () => void;
   className?: string;
 };
@@ -23,20 +25,21 @@ const STATE_CLASS: Record<SlotState, string> = {
 };
 
 /** One build-bar slot: hotkey, building art, cost; locked slots are inert. */
-export function Slot({ hotkey, state, art, cost, label, onSelect, className }: SlotProps) {
+export function Slot({ hotkey, state, art, cost, label, describedBy, onSelect, className }: SlotProps) {
   const locked = state === 'locked';
   return (
     <button
       type="button"
       data-state={state}
       aria-label={label}
+      aria-describedby={describedBy}
       aria-pressed={state === 'active'}
       aria-disabled={locked || undefined}
       onClick={() => {
         if (!locked) onSelect();
       }}
       className={cn(
-        'relative grid size-[70px] shrink-0 cursor-pointer place-items-center rounded-sm transition-colors',
+        'relative grid size-slot shrink-0 cursor-pointer place-items-center rounded-sm transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor',
         STATE_CLASS[state],
         className,
