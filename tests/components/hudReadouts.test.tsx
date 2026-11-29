@@ -159,10 +159,15 @@ describe('HUD readouts', () => {
     const handler = new InputHandler(engine, () => ({ kind: 'select' }), () => Direction.North);
 
     // macOS: Shift turns the vertical wheel into deltaX, deltaY stays 0.
-    handler.onWheel(320, 240, -100, 0, false, 0, true);
+    const shiftWheel = (deltaX: number, timeStamp: number) => ({
+      deltaX, deltaY: 0, deltaMode: 0, ctrlKey: false, shiftKey: true, timeStamp,
+    });
+    handler.onWheel(320, 240, shiftWheel(-100, 0));
+    engine.viewport.advance(1);
     expect(engine.viewport.zoom).toBeGreaterThan(1);
-    handler.onWheel(320, 240, 100, 0, false, 0, true);
-    handler.onWheel(320, 240, 100, 0, false, 0, true);
+    handler.onWheel(320, 240, shiftWheel(100, 50));
+    handler.onWheel(320, 240, shiftWheel(100, 100));
+    engine.viewport.advance(1);
     expect(engine.viewport.zoom).toBeLessThan(1);
   });
 });

@@ -56,6 +56,7 @@ describe('KeyboardHandler', () => {
     expect(engine.viewport.zoom).toBe(1);
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '-', code: 'Minus' }));
+    engine.viewport.advance(1);
     expect(engine.viewport.zoom).toBeLessThan(1);
   });
 
@@ -66,6 +67,7 @@ describe('KeyboardHandler', () => {
 
     const event = new KeyboardEvent('keydown', { key: '+', code: 'Equal', metaKey: true, cancelable: true });
     window.dispatchEvent(event);
+    engine.viewport.advance(1);
 
     expect(engine.viewport.zoom).toBe(1);
     expect(event.defaultPrevented).toBe(false);

@@ -46,16 +46,16 @@ describe('settingsStorage', () => {
   });
 
   it('persists and reloads music volume', () => {
-    savePersistedSettings({ musicVolume: 0.73, sfxVolume: 0.41, uiScale: 1.2 });
-    expect(loadPersistedSettings()).toEqual({ musicVolume: 0.73, sfxVolume: 0.41, uiScale: 1.2 });
+    savePersistedSettings({ musicVolume: 0.73, sfxVolume: 0.41, uiScale: 1.2, twoFingerPan: false });
+    expect(loadPersistedSettings()).toEqual({ musicVolume: 0.73, sfxVolume: 0.41, uiScale: 1.2, twoFingerPan: false });
   });
 
   it('clamps out-of-range volume values', () => {
-    savePersistedSettings({ musicVolume: 3, sfxVolume: -2, uiScale: 1 });
-    expect(loadPersistedSettings()).toEqual({ musicVolume: 1, sfxVolume: 0, uiScale: 1 });
+    savePersistedSettings({ musicVolume: 3, sfxVolume: -2, uiScale: 1, twoFingerPan: false });
+    expect(loadPersistedSettings()).toEqual({ musicVolume: 1, sfxVolume: 0, uiScale: 1, twoFingerPan: false });
 
-    savePersistedSettings({ musicVolume: -2, sfxVolume: 4, uiScale: 1 });
-    expect(loadPersistedSettings()).toEqual({ musicVolume: 0, sfxVolume: 1, uiScale: 1 });
+    savePersistedSettings({ musicVolume: -2, sfxVolume: 4, uiScale: 1, twoFingerPan: false });
+    expect(loadPersistedSettings()).toEqual({ musicVolume: 0, sfxVolume: 1, uiScale: 1, twoFingerPan: false });
   });
 
   it('migrates legacy music-only settings payloads', () => {
@@ -65,6 +65,7 @@ describe('settingsStorage', () => {
       musicVolume: 0.2,
       sfxVolume: getDefaultSettings().sfxVolume,
       uiScale: 1,
+      twoFingerPan: false,
     });
 
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}')).toEqual({
@@ -72,7 +73,16 @@ describe('settingsStorage', () => {
       musicVolume: 0.2,
       sfxVolume: getDefaultSettings().sfxVolume,
       uiScale: 1,
+      twoFingerPan: false,
     });
+  });
+
+  it('persists two-finger panning, absent meaning off for settings saved before it existed', () => {
+    savePersistedSettings({ musicVolume: 0.5, sfxVolume: 0.5, uiScale: 1, twoFingerPan: true });
+    expect(loadPersistedSettings().twoFingerPan).toBe(true);
+
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 3, musicVolume: 0.3, sfxVolume: 0.4, uiScale: 1 }));
+    expect(loadPersistedSettings().twoFingerPan).toBe(false);
   });
 
   it('clears invalid payloads and falls back to defaults', () => {
@@ -88,7 +98,7 @@ describe('settingsStorage', () => {
       JSON.stringify({ version: 2, musicVolume: 0, sfxVolume: 0 }),
     );
 
-    expect(loadPersistedSettings()).toEqual({ musicVolume: 0, sfxVolume: 0, uiScale: 1 });
+    expect(loadPersistedSettings()).toEqual({ musicVolume: 0, sfxVolume: 0, uiScale: 1, twoFingerPan: false });
   });
 
   it('clamps an out-of-range uiScale and rounds it to 0.1', () => {
@@ -112,7 +122,7 @@ describe('settingsStorage', () => {
         STORAGE_KEY,
         JSON.stringify({ version: 3, musicVolume: 0.3, sfxVolume: 0.4, uiScale }),
       );
-      expect(loadPersistedSettings()).toEqual({ musicVolume: 0.3, sfxVolume: 0.4, uiScale: 1 });
+      expect(loadPersistedSettings()).toEqual({ musicVolume: 0.3, sfxVolume: 0.4, uiScale: 1, twoFingerPan: false });
     }
   });
 

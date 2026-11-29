@@ -10,6 +10,10 @@ All notable changes to Whitepod will be documented in this file.
 - Map elements drawn as objects of the world: belts with rolling frames, ground cables with plugs, status lights on ports, unified world shadows.
 - New HUD layout: status panel, goal card, build bar with slots, tool indicator, help card, inspector anchored under the building (flips above, clamped), collapsed DEV dock with popovers, themed dialogs and toasts.
 
+### Fixed
+
+- Mouse wheel zoom: the wheel panned the map instead of zooming with smooth-scrolling mice (Logitech Logi Options+ sends each notch as a burst of small deltas, like a trackpad) and with the first notches of a macOS mouse. Every wheel and two-finger scroll now zooms, like most games and maps, easing the camera toward the cursor; a pinch zooms exactly. The left button drags the map in selection mode, and a "Deux doigts déplacent" setting lets trackpad players pan with two fingers (a classic wheel still zooms).
+
 ### Removed
 
 - Legacy light-theme colour tokens (`surface`, `surface2`, `border`, `accent`, `accentWarm`, `ok`, `error`, `gridLine`), the Newsreader, Space Grotesk, Geist and Geist Mono fonts, the `PanelHeading` and `Chip` components and the `.label`, `.panel-title` and `data-xl` styles. The style guard test now rejects them.

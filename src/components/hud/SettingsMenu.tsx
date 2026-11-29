@@ -11,6 +11,8 @@ export function SettingsMenu({ onMainMenu }: { onMainMenu: () => void }) {
   const sfxVolume = useGameStore((s) => s.sfxVolume);
   const uiScale = useGameStore((s) => s.uiScale);
   const linkSolarOnPlacement = useGameStore((s) => s.linkSolarOnPlacement);
+  const twoFingerPan = useGameStore((s) => s.twoFingerPan);
+  const setTwoFingerPan = useGameStore((s) => s.setTwoFingerPan);
   const setMusicVolume = useGameStore((s) => s.setMusicVolume);
   const setSfxVolume = useGameStore((s) => s.setSfxVolume);
   const setUiScale = useGameStore((s) => s.setUiScale);
@@ -22,6 +24,10 @@ export function SettingsMenu({ onMainMenu }: { onMainMenu: () => void }) {
 
       <div title="Après pose d'un panneau solaire, passe en mode lien">
         <Toggle checked={linkSolarOnPlacement} onChange={setLinkSolarOnPlacement} label="Lier après pose" />
+      </div>
+
+      <div title="Au trackpad, glisser à deux doigts déplace la carte au lieu de zoomer (pincer pour zoomer). Une molette de souris classique zoome toujours.">
+        <Toggle checked={twoFingerPan} onChange={setTwoFingerPan} label="Deux doigts déplacent" />
       </div>
 
       <Slider

@@ -4,6 +4,11 @@ import { GameEngine } from '@/game/engine/GameEngine';
 import { TILE_SIZE } from '@/game/constants';
 import { Direction, ResourceType, TileType, type SelectedTool } from '@/game/types';
 import { SOLAR_PANEL_BUILDING_TYPE_ID } from '@/game/data/buildingCatalog';
+import type { WheelSample } from '@/game/input/wheelGesture';
+
+function wheel(partial: Partial<WheelSample>): WheelSample {
+  return { deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, shiftKey: false, timeStamp: 0, ...partial };
+}
 
 function makeEngine() {
   const engine = new GameEngine(640, 480);
@@ -95,7 +100,7 @@ describe('InputHandler', () => {
     const handler = new InputHandler(engine, () => ({ kind: 'select' }), () => Direction.North);
     handler.setHoverCallback(hover);
     handler.onPointerMove(320, 240);
-    handler.onWheel(320, 240, TILE_SIZE, 0, false, 0);
+    engine.viewport.pan(TILE_SIZE, 0);
     expect(hover).toHaveBeenLastCalledWith({ x: 1, y: 0 });
     engine.viewport.pan(0, TILE_SIZE);
     expect(hover).toHaveBeenLastCalledWith({ x: 1, y: 1 });
@@ -175,9 +180,74 @@ describe('InputHandler', () => {
     const handler = new InputHandler(engine, getSelectedTool, () => Direction.North);
     const initialZoom = engine.viewport.zoom;
 
-    handler.onWheel(320, 240, 0, -100, true, 0);
+    handler.onWheel(320, 240, wheel({ deltaY: -10, ctrlKey: true }));
 
     expect(engine.viewport.zoom).toBeGreaterThan(initialZoom);
+  });
+
+  it('zooms with the wheel of a smooth-scrolling mouse, which looks like a trackpad, without panning', () => {
+    const handler = new InputHandler(engine, () => ({ kind: 'select' }), () => Direction.North);
+    const { centerX, centerY } = engine.viewport;
+
+    [-13, -13, -20, -70, -111, -111].forEach((deltaY, i) => {
+      handler.onWheel(320, 240, wheel({ deltaY, wheelDeltaY: -3 * deltaY, timeStamp: i * 30 }));
+    });
+    engine.viewport.advance(1);
+
+    expect(engine.viewport.zoom).toBeGreaterThan(1.15);
+    expect(engine.viewport.centerX).toBeCloseTo(centerX, 6);
+    expect(engine.viewport.centerY).toBeCloseTo(centerY, 6);
+  });
+
+  it('pans with a trackpad two-finger scroll only when the player turned it on', () => {
+    let twoFingerPan = false;
+    const handler = new InputHandler(engine, () => ({ kind: 'select' }), () => Direction.North, {
+      wheelOptions: () => ({ twoFingerPan }),
+    });
+    const { centerY } = engine.viewport;
+
+    handler.onWheel(320, 240, wheel({ deltaX: 0.5, deltaY: 12, wheelDeltaY: -36 }));
+    engine.viewport.advance(1);
+    expect(engine.viewport.zoom).toBeLessThan(1);
+
+    engine.viewport.restore({ centerX: engine.viewport.centerX, centerY, zoom: 1 });
+    twoFingerPan = true;
+    handler.onWheel(320, 240, wheel({ deltaX: 0.5, deltaY: 12, wheelDeltaY: -36, timeStamp: 1000 }));
+    expect(engine.viewport.zoom).toBe(1);
+    expect(engine.viewport.centerY).toBe(centerY + 12);
+  });
+
+  it('pans when the player drags the map with the left button in selection mode', () => {
+    const handler = new InputHandler(engine, () => ({ kind: 'select' }), () => Direction.North);
+    engine.viewport.restore({ centerX: 1000, centerY: 1000, zoom: 1 });
+    const { centerX, centerY } = engine.viewport;
+
+    handler.onPointerDown(300, 200, 0);
+    handler.onPointerMove(302, 201);
+    expect(engine.viewport.centerX).toBe(centerX);
+
+    handler.onPointerMove(340, 230);
+    expect(engine.viewport.centerX).toBe(centerX - 40);
+    expect(engine.viewport.centerY).toBe(centerY - 30);
+
+    handler.onPointerUp();
+    handler.onPointerMove(400, 300);
+    expect(engine.viewport.centerX).toBe(centerX - 40);
+  });
+
+  it('does not pan when dragging with a building tool', () => {
+    vi.spyOn(engine, 'placeBuilding').mockReturnValue(null);
+    const handler = new InputHandler(
+      engine,
+      () => ({ kind: 'building', buildingType: 'extractor_basic' }),
+      () => Direction.North,
+    );
+    const { centerX } = engine.viewport;
+
+    handler.onPointerDown(300, 200, 0);
+    handler.onPointerMove(360, 240);
+
+    expect(engine.viewport.centerX).toBe(centerX);
   });
 
   it('leaves building mode after a successful building placement', () => {

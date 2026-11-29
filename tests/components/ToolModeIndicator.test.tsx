@@ -135,7 +135,7 @@ describe('ToolModeIndicator placement readout', () => {
 describe('HelpCard', () => {
   it('lists the camera controls with their keys', () => {
     render(<HelpCard />);
-    for (const key of ['Molette', 'Clic droit', 'WASD', 'Espace']) {
+    for (const key of ['Molette', 'Glisser', 'Clic droit', 'WASD', 'Espace']) {
       expect(screen.getByText(key).tagName).toBe('KBD');
     }
     expect(screen.getByText('zoomer')).toBeInTheDocument();

@@ -147,4 +147,66 @@ describe('Viewport', () => {
       expect(vp.zoom).toBe(4);
     });
   });
+
+  describe('smooth zoom', () => {
+    function settle(vp: Viewport, seconds = 1): void {
+      for (let t = 0; t < seconds; t += 1 / 60) vp.advance(1 / 60);
+    }
+
+    it('eases toward the target zoom over a few frames instead of jumping', () => {
+      const vp = new Viewport(640, 480);
+      vp.zoomSmoothlyAt(320, 240, 2);
+      expect(vp.zoom).toBe(1);
+      vp.advance(1 / 60);
+      expect(vp.zoom).toBeGreaterThan(1);
+      expect(vp.zoom).toBeLessThan(2);
+      settle(vp);
+      expect(vp.zoom).toBe(2);
+      expect(vp.isZoomAnimating).toBe(false);
+    });
+
+    it('keeps the world point under the cursor fixed during the whole animation', () => {
+      const vp = new Viewport(640, 480);
+      const worldUnder = () => ({
+        x: vp.centerX + (100 - 320) / vp.zoom,
+        y: vp.centerY + (50 - 240) / vp.zoom,
+      });
+      const before = worldUnder();
+      vp.zoomSmoothlyAt(100, 50, 3);
+      for (let i = 0; i < 5; i++) {
+        vp.advance(1 / 60);
+        expect(worldUnder().x).toBeCloseTo(before.x, 6);
+        expect(worldUnder().y).toBeCloseTo(before.y, 6);
+      }
+    });
+
+    it('accumulates notches that arrive while the animation runs', () => {
+      const vp = new Viewport(640, 480);
+      vp.zoomSmoothlyAt(320, 240, 1.5);
+      vp.advance(1 / 60);
+      vp.zoomSmoothlyAt(320, 240, 1.5);
+      settle(vp);
+      expect(vp.zoom).toBeCloseTo(2.25, 6);
+    });
+
+    it('clamps the target to the zoom limits', () => {
+      const vp = new Viewport(640, 480);
+      for (let i = 0; i < 40; i++) vp.zoomSmoothlyAt(320, 240, 1.5);
+      settle(vp);
+      expect(vp.zoom).toBe(4);
+    });
+
+    it('stops the animation when the zoom is set directly or restored', () => {
+      const vp = new Viewport(640, 480);
+      vp.zoomSmoothlyAt(320, 240, 2);
+      vp.zoomAt(320, 240, 0.5);
+      settle(vp);
+      expect(vp.zoom).toBe(0.5);
+
+      vp.zoomSmoothlyAt(320, 240, 2);
+      vp.restore({ centerX: 100, centerY: 100, zoom: 1 });
+      settle(vp);
+      expect(vp.zoom).toBe(1);
+    });
+  });
 });

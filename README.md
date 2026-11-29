@@ -208,6 +208,8 @@ engine.generateMap(seed)   // Generate resources using a seeded RNG
 ```js
 engine.viewport.pan(dx, dy)                         // Pan by screen pixels
 engine.viewport.zoomAt(screenX, screenY, factor)    // factor > 1 = zoom in
+engine.viewport.zoomSmoothlyAt(screenX, screenY, factor) // Eased zoom (wheel, keys); targets add up
+engine.viewport.advance(dtSeconds)                  // Steps the eased zoom (called by the render ticker)
 engine.viewport.zoom                                // Current zoom level (0.25–4)
 engine.viewport.centerX                             // Camera center X (world pixels)
 engine.viewport.centerY                             // Camera center Y (world pixels)

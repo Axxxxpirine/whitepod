@@ -2,12 +2,25 @@ import type { GameEngine } from './GameEngine';
 import { ResourceType, type BuildingId, type Direction, type SelectedTool, type TileCoord } from '../types';
 import { screenToGrid } from './CoordinateTransform';
 import { isInBounds } from '../data/coords';
+import { WheelGestureClassifier, type WheelOptions, type WheelSample } from '../input/wheelGesture';
+
+/** A left-button press in selection mode becomes a map drag past this distance, in screen pixels. */
+const DRAG_PAN_THRESHOLD_PX = 4;
+
+export interface InputHandlerOptions {
+  /** Read on every wheel event, so a settings change applies at once. */
+  readonly wheelOptions?: () => WheelOptions;
+}
 
 export class InputHandler {
   private readonly engine: GameEngine;
   private readonly getSelectedTool: () => SelectedTool;
   private readonly getBuildingRotation: () => Direction;
   private isPanning = false;
+  private readonly wheelGestures = new WheelGestureClassifier();
+  private readonly wheelOptions: () => WheelOptions;
+  /** Where a left-button press in selection mode started, until it turns into a drag or ends. */
+  private dragStart: { x: number; y: number } | null = null;
   private readonly unsubscribeViewport: () => void;
   private pointer: { x: number; y: number } | null = null;
   private hoveredTile: TileCoord | null = null;
@@ -28,8 +41,10 @@ export class InputHandler {
     engine: GameEngine,
     getSelectedTool: () => SelectedTool,
     getBuildingRotation: () => Direction,
+    options: InputHandlerOptions = {},
   ) {
     this.engine = engine;
+    this.wheelOptions = options.wheelOptions ?? (() => ({ twoFingerPan: false }));
     this.getSelectedTool = getSelectedTool;
     this.getBuildingRotation = getBuildingRotation;
     this.unsubscribeViewport = engine.subscribe((kind) => {
@@ -85,13 +100,17 @@ export class InputHandler {
 
     if (button !== 0) return;
 
+    const selectedTool = this.getSelectedTool();
+    // In selection mode, the left button also drags the map: the only way to pan with a trackpad
+    // click when two fingers zoom. The click still selects, the drag starts past a threshold.
+    if (selectedTool.kind === 'select') this.dragStart = { x: screenX, y: screenY };
+
     const coord = screenToGrid(this.engine.viewport, screenX, screenY);
     if (!isInBounds(coord.x, coord.y)) {
       this.onOutOfGridClick?.();
       return;
     }
 
-    const selectedTool = this.getSelectedTool();
     if (selectedTool.kind === 'select') {
       if (!this.engine.grid.isRevealed(coord.x, coord.y)) {
         this.onBuildingSelected?.(null);
@@ -154,6 +173,16 @@ export class InputHandler {
   }
 
   onPointerMove(screenX: number, screenY: number): void {
+    if (
+      this.dragStart &&
+      !this.isPanning &&
+      Math.hypot(screenX - this.dragStart.x, screenY - this.dragStart.y) > DRAG_PAN_THRESHOLD_PX
+    ) {
+      // Pan from the press point, so the ground grabbed stays under the cursor.
+      this.isPanning = true;
+      this.lastPanX = this.dragStart.x;
+      this.lastPanY = this.dragStart.y;
+    }
     if (this.isPanning) {
       const dx = screenX - this.lastPanX;
       const dy = screenY - this.lastPanY;
@@ -181,30 +210,33 @@ export class InputHandler {
 
   onPointerUp(): void {
     this.isPanning = false;
+    this.dragStart = null;
   }
 
   onPointerLeave(): void {
     this.pointer = null;
     this.isPanning = false;
+    this.dragStart = null;
     this.hoveredTile = null;
     this.onHoverChange?.(null);
   }
 
-  onWheel(screenX: number, screenY: number, deltaX: number, deltaY: number, ctrlKey: boolean, deltaMode: number, shiftKey: boolean = false): void {
-    if (ctrlKey) {
-      const factor = Math.pow(1.01, -deltaY);
-      this.engine.viewport.zoomAt(screenX, screenY, factor);
-    } else if (shiftKey) {
-      // With Shift held, macOS and Chrome turn a vertical wheel into a horizontal one (deltaY 0).
-      const delta = deltaY !== 0 ? deltaY : deltaX;
-      if (delta === 0) return;
-      const factor = delta < 0 ? 1.1 : 0.9;
-      this.engine.viewport.zoomAt(screenX, screenY, factor);
-    } else if (deltaMode !== 0 || Math.abs(deltaY) >= 50) {
-      const factor = deltaY < 0 ? 1.1 : 0.9;
-      this.engine.viewport.zoomAt(screenX, screenY, factor);
-    } else {
-      this.engine.viewport.pan(deltaX, deltaY);
+  /** The wheel zooms smoothly toward the cursor, a pinch zooms exactly, two fingers pan if the player chose it. */
+  onWheel(screenX: number, screenY: number, sample: WheelSample): void {
+    const intent = this.wheelGestures.classify(sample, this.wheelOptions());
+    if (!intent) return;
+    const { viewport } = this.engine;
+    switch (intent.kind) {
+      case 'zoom':
+        viewport.zoomSmoothlyAt(screenX, screenY, intent.factor);
+        break;
+      case 'pinch':
+        viewport.zoomAt(screenX, screenY, intent.factor);
+        break;
+      case 'pan':
+        viewport.pan(intent.dx, intent.dy);
+        break;
     }
   }
+
 }
