@@ -12,6 +12,7 @@ import { SelectionRenderer } from '@/game/renderer/world/SelectionRenderer';
 import { BeltRenderer } from '@/game/renderer/BeltRenderer';
 import { EnergyLinkRenderer } from '@/game/renderer/EnergyLinkRenderer';
 import { BeltFlowAnimator } from '@/game/renderer/BeltFlowAnimator';
+import { buildWorldTextures, type WorldTextures } from '@/game/renderer/world/worldTextures';
 import { PlacementPreviewRenderer } from '@/game/renderer/PlacementPreviewRenderer';
 import { BuildingHighlightRenderer } from '@/game/renderer/BuildingHighlightRenderer';
 import { DayNightOverlayRenderer } from '@/game/renderer/DayNightOverlayRenderer';
@@ -103,6 +104,7 @@ export function GameCanvas() {
     let selectionRenderer: SelectionRenderer | null = null;
     const mapLabels: MachineLabel[] = [];
     let beltRenderer: BeltRenderer | null = null;
+    let worldTextures: WorldTextures | null = null;
     let beltFlowAnimator: BeltFlowAnimator | null = null;
     let placementPreviewRenderer: PlacementPreviewRenderer | null = null;
     let buildingHighlightRenderer: BuildingHighlightRenderer | null = null;
@@ -301,11 +303,15 @@ export function GameCanvas() {
         },
       });
 
+      worldTextures = buildWorldTextures(app.renderer);
       gridRenderer = new GridRenderer(app, engine);
       terrainDecalRenderer = new TerrainDecalRenderer(app, engine);
       resourceRenderer = new ResourceRenderer(app, engine);
       buildingRenderer = new BuildingRenderer(app, engine);
-      beltRenderer = new BeltRenderer(app, engine);
+      beltRenderer = new BeltRenderer(app, engine, {
+        textures: worldTextures,
+        movingBeltIds: () => beltFlowAnimator!.getMovingBeltIds(),
+      });
       beltFlowAnimator = new BeltFlowAnimator(app, engine);
       buildingHighlightRenderer = new BuildingHighlightRenderer(app, engine, () => {
         const { selectedTool } = useGameStore.getState();
@@ -676,6 +682,8 @@ export function GameCanvas() {
         resourceRenderer?.destroy();
         terrainDecalRenderer?.destroy();
         gridRenderer?.destroy();
+        // After every sprite that shows them is gone.
+        worldTextures?.destroy();
         app?.destroy(true);
       }
     };

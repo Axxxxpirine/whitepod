@@ -7,9 +7,10 @@ import type { GameEngine } from '../engine/GameEngine';
 import { resolveBeltFlow } from '../flow/resolveBeltFlow';
 import { Direction, PortKind, type Building, type BuildingId, type ResourceType as ResourceTypeT } from '../types';
 import { getResourceTexture } from './TileSprite';
-import { BELT_INSET } from './BeltRenderer';
 
 const ITEM_SIZE = Math.round(TILE_SIZE * 0.36);
+/** Items enter and leave a belt this far inside its tile edges. */
+const BELT_INSET = 0;
 const SPEED_TILES_PER_MS = 1 / 1000;
 const MAX_VISUAL_SPRITES_PER_COMPONENT = 24;
 const KEY_SPACE_PER_COMPONENT = 64;
@@ -38,6 +39,8 @@ interface FlowComponent {
   /** The belt whose upstream flow the whole component shows. */
   readonly sinkId: BuildingId;
   readonly orderedBeltIds: readonly BuildingId[];
+  /** Every belt of the component, merged branches included (`orderedBeltIds` is one path). */
+  readonly beltIds: readonly BuildingId[];
   readonly orderedPathPoints: readonly Point[];
   readonly cumulativeLengths: readonly number[];
   readonly pathLength: number;
@@ -58,6 +61,8 @@ export class BeltFlowAnimator {
   private readonly activeSprites: Map<number, Sprite> = new Map();
   private readonly wantedSpriteKeys: Set<number> = new Set();
   private flowComponents: Map<BuildingId, FlowComponent> = new Map();
+  /** Belts of the components that carry items; a new set only when that changes. */
+  private movingBeltIds: ReadonlySet<BuildingId> = new Set();
   private readonly positionScratch: Point = { x: 0, y: 0 };
   private worldDirty = true;
   /** Revisions of the buildings and connections the paths were built from. */
@@ -158,12 +163,26 @@ export class BeltFlowAnimator {
     }
   }
 
+  /**
+   * Belts that carry items, so their rollers turn. Recomputed when the flows
+   * are (on world changes, never per frame); the same set is returned until
+   * its content changes, so callers can compare it by identity.
+   */
+  getMovingBeltIds(): ReadonlySet<BuildingId> {
+    if (this.worldDirty) {
+      this.refreshFlowComponents();
+      this.worldDirty = false;
+    }
+    return this.movingBeltIds;
+  }
+
   destroy(): void {
     this.unsubscribeEngine();
     this.particleContainer.destroy({ children: true });
     this.spritePool.length = 0;
     this.activeSprites.clear();
     this.flowComponents.clear();
+    this.movingBeltIds = new Set();
   }
 
   /**
@@ -183,6 +202,26 @@ export class BeltFlowAnimator {
       component.totalRatePerMinute = entries.reduce((sum, entry) => sum + entry.ratePerMinute, 0);
       component.visualCount = this.computeVisualCount(component.pathLength, component.totalRatePerMinute);
     }
+    this.refreshMovingBeltIds();
+  }
+
+  private refreshMovingBeltIds(): void {
+    const moving = new Set<BuildingId>();
+    for (const component of this.flowComponents.values()) {
+      if (component.resourceTypes.length === 0 || component.visualCount <= 0) continue;
+      for (const id of component.beltIds) moving.add(id);
+    }
+    const previous = this.movingBeltIds;
+    if (moving.size === previous.size) {
+      let same = true;
+      for (const id of moving) {
+        if (previous.has(id)) continue;
+        same = false;
+        break;
+      }
+      if (same) return;
+    }
+    this.movingBeltIds = moving;
   }
 
   private rebuildFlowComponents(): void {
@@ -322,6 +361,7 @@ export class BeltFlowAnimator {
         componentId,
         sinkId,
         orderedBeltIds,
+        beltIds: componentBelts,
         orderedPathPoints,
         cumulativeLengths,
         pathLength,

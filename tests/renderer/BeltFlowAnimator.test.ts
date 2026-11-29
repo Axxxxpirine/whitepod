@@ -600,6 +600,36 @@ describe('BeltFlowAnimator', () => {
     animator.destroy();
   });
 
+  it('reports the belts of a fed line as moving, and not those of an empty line', () => {
+    const engine = makeEngine();
+    poweredLine(engine, 1);
+    engine.placeResource(2, 5, ResourceType.Hydrogen);
+    const idleExtractorId = engine.placeBuilding(EXTRACTOR_BUILDING_TYPE_ID, { x: 2, y: 5 })!;
+    const idleTargetId = engine.placeBuilding('placeholder_node_1x1', { x: 7, y: 5 })!;
+    const idle = engine.placeBelt(
+      { building: idleExtractorId, port: 'out_east' },
+      { building: idleTargetId, port: 'in_west' },
+    );
+    if (!idle.ok) throw new Error(`belt placement failed: ${idle.reason}`);
+    const animator = createAnimator(engine);
+    animator.update(0);
+
+    const fedBelts = [...internals(animator).flowComponents.values()]
+      .map((component) => component.orderedBeltIds)
+      .find((ids) => !ids.includes(idle.segmentIds[0]!))!;
+    const moving = animator.getMovingBeltIds();
+    for (const id of fedBelts) expect(moving.has(id)).toBe(true);
+    for (const id of idle.segmentIds) expect(moving.has(id)).toBe(false);
+    expect(moving.size).toBe(fedBelts.length);
+
+    // Same flows on the next beat: the same set, so the belt layer has nothing to redo.
+    internals(animator).worldDirty = true;
+    animator.update(0);
+    expect(animator.getMovingBeltIds()).toBe(moving);
+
+    animator.destroy();
+  });
+
   it('draws nothing for a line out of view, and draws it again when the camera comes back', () => {
     const engine = makeEngine();
     poweredLine(engine, 1);
