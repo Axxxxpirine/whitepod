@@ -6,7 +6,7 @@ All notable changes to Whitepod will be documented in this file.
 
 ### Changed
 
-- UI overhaul, "Mission Console" direction: a fully dark interface (console panels, recessed phosphor readouts, physical buttons and key caps), two font families (Share Tech Mono and IBM Plex Sans Condensed, 14 px floor), a three-level design system (tokens, `ui/` primitives, composites) and a UI size setting from 80 % to 130 %.
+- UI overhaul, "Mission Console" direction: a fully dark interface (console panels, recessed phosphor readouts, physical buttons and key caps), a phosphor text selection colour, two font families (Share Tech Mono and IBM Plex Sans Condensed, 14 px floor), a three-level design system (tokens, `ui/` primitives, composites) and a UI size setting from 80 % to 130 %.
 - Map elements drawn as objects of the world: belts with rolling frames, ground cables with plugs, status lights on ports, unified world shadows.
 - New HUD layout: status panel, goal card, build bar with slots, tool indicator, help card, inspector anchored under the building (flips above, clamped), collapsed DEV dock with popovers, themed dialogs and toasts.
 
