@@ -15,6 +15,7 @@ import {
   CABLE_PARALLEL_SPACING,
   cableEndpoints,
   offsetParallelCables,
+  plugCentres,
 } from '@/game/renderer/world/cableGeometry';
 import { Direction, ResourceType, TileType, type Building } from '@/game/types';
 import { PIXI, PIXI_WORLD } from '@/design/tokens';
@@ -78,7 +79,7 @@ describe('EnergyLinkRenderer helpers', () => {
     const linking = getEnergyLinkStyle('energy_link');
 
     // The sheath's 1 px highlight catches the world light; it only lights up in the link tool.
-    expect(rest.color).toBe(PIXI_WORLD.beltRailHighlight);
+    expect(rest.color).toBe(PIXI_WORLD.cableHighlight);
     expect(rest.width).toBe(1);
     expect(rest.alpha).toBeGreaterThanOrEqual(0.3);
     expect(rest.alpha).toBeLessThan(linking.alpha);
@@ -177,10 +178,9 @@ describe('EnergyLinkRenderer', () => {
   it('renders animated dots toward consumers when network is serving', () => {
     const engine = makeEngine();
     engine.setSimulationTime(0.5); // day
-    // Apart: a cable between touching footprints has no length to run along.
-    engine.placeResource(4, 1, ResourceType.Regolith);
+    engine.placeResource(2, 1, ResourceType.Regolith);
     const solarId = engine.placeBuilding('solar_panel', { x: 1, y: 1 })!;
-    const extractorId = engine.placeBuilding('extractor_basic', { x: 4, y: 1 })!;
+    const extractorId = engine.placeBuilding('extractor_basic', { x: 2, y: 1 })!;
     expect(engine.connectBuildings(solarId, extractorId)).toBe(true);
 
     const renderer = createRenderer(engine, () => 'energy_link');
@@ -196,11 +196,10 @@ describe('EnergyLinkRenderer', () => {
 
   it('renders discharging flow dots at night when battery powers consumers', () => {
     const engine = makeEngine();
-    // Apart: a cable between touching footprints has no length to run along.
-    engine.placeResource(7, 1, ResourceType.Regolith);
+    engine.placeResource(2, 1, ResourceType.Regolith);
     const solarId = engine.placeBuilding('solar_panel', { x: 1, y: 1 })!;
     const batteryId = engine.placeBuilding('battery_basic', { x: 3, y: 1 })!;
-    const extractorId = engine.placeBuilding('extractor_basic', { x: 7, y: 1 })!;
+    const extractorId = engine.placeBuilding('extractor_basic', { x: 2, y: 1 })!;
     expect(engine.connectBuildings(solarId, batteryId)).toBe(true);
     expect(engine.connectBuildings(batteryId, extractorId)).toBe(true);
 
@@ -435,6 +434,20 @@ describe('cableEndpoints', () => {
   });
 });
 
+describe('plugCentres', () => {
+  it('sets each plug just outside its footprint, along the cable', () => {
+    const { a, b } = plugCentres(segment(1, 2, [96, 48], [160, 48]), 6);
+    expect(a).toEqual({ x: 102, y: 48 });
+    expect(b).toEqual({ x: 154, y: 48 });
+  });
+
+  it('meets in the middle of a cable shorter than two plugs', () => {
+    const { a, b } = plugCentres(segment(1, 2, [96, 48], [104, 48]), 6);
+    expect(a).toEqual({ x: 100, y: 48 });
+    expect(b).toEqual({ x: 100, y: 48 });
+  });
+});
+
 describe('offsetParallelCables', () => {
   it('separates two links between the same pair of footprints', () => {
     const cables = offsetParallelCables([
@@ -493,6 +506,39 @@ describe('EnergyLinkRenderer cables', () => {
     // Solar 1x1 at x 1..2, battery 2x2 at x 4..6: plugs on x 2 and x 4.
     expect(solarEnd.x).toBeCloseTo(2 * TILE_SIZE);
     expect(batteryEnd.x).toBeCloseTo(4 * TILE_SIZE);
+
+    renderer.destroy();
+  });
+
+  it('keeps a link between touching footprints visible: a joint over the buildings, a pulse across it', () => {
+    const engine = makeEngine();
+    engine.setSimulationTime(0.5);
+    engine.placeResource(2, 1, ResourceType.Regolith);
+    const solarId = engine.placeBuilding('solar_panel', { x: 1, y: 1 })!;
+    const extractorId = engine.placeBuilding('extractor_basic', { x: 2, y: 1 })!;
+    expect(engine.connectBuildings(solarId, extractorId)).toBe(true);
+
+    let mode: EnergyLinkMode = 'normal';
+    const renderer = createRenderer(engine, () => mode);
+    const api = renderer as unknown as RendererTestApi & {
+      jointCount: number;
+      jointDotCountLastFrame: number;
+      joints: Container;
+    };
+    focusViewportOnEnergyLinks(engine);
+    const now = vi.spyOn(performance, 'now');
+    now.mockReturnValue(100);
+
+    renderer.render();
+    expect(api.jointCount).toBe(1);
+    // Cables lie under the buildings; the joint is drawn over them, where both sprites meet.
+    expect(api.joints.parent).toBe(renderer.overlayLayer);
+
+    mode = 'energy_link';
+    now.mockReturnValue(1000);
+    renderer.render();
+    expect(api.jointDotCountLastFrame).toBeGreaterThan(0);
+    expect(api.flowDotCountLastFrame).toBe(api.jointDotCountLastFrame);
 
     renderer.destroy();
   });

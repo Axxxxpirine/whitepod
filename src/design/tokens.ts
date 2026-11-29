@@ -53,6 +53,8 @@ export const DESIGN_TOKENS = {
     beltRailHighlight: hex('#6B675D'),
     beltFastTrim: hex('#8D877A'),
     cableSheath: hex('#161614'),
+    // The sheath's lit edge: a notch above beltRailHighlight, so cables read on night regolith.
+    cableHighlight: hex('#8D877A'),
     plugBody: hex('#4A473F'),
     labelZoomMin: 0.75,
   },
@@ -108,13 +110,22 @@ type WorldColorKey =
   | 'beltRailHighlight'
   | 'beltFastTrim'
   | 'cableSheath'
+  | 'cableHighlight'
   | 'plugBody';
 
 export const PIXI_WORLD = {
   ...(Object.fromEntries(
-    (['beltBed', 'beltRail', 'beltRailHighlight', 'beltFastTrim', 'cableSheath', 'plugBody'] as const).map(
-      (k) => [k, DESIGN_TOKENS.world[k].pixi],
-    ),
+    (
+      [
+        'beltBed',
+        'beltRail',
+        'beltRailHighlight',
+        'beltFastTrim',
+        'cableSheath',
+        'cableHighlight',
+        'plugBody',
+      ] as const
+    ).map((k) => [k, DESIGN_TOKENS.world[k].pixi]),
   ) as Record<WorldColorKey, number>),
   shadow: DESIGN_TOKENS.world.shadow,
   labelZoomMin: DESIGN_TOKENS.world.labelZoomMin,

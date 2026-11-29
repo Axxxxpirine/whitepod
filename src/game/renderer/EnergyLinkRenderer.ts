@@ -10,6 +10,8 @@ import {
   footprintCenter,
   footprintEdgeToward,
   offsetParallelCables,
+  plugCentres,
+  type WorldPoint,
   type EnergyLinkSegment,
 } from './world/cableGeometry';
 import { applyWorldShadow } from './world/shadow';
@@ -73,9 +75,9 @@ export function getEnergyLinkStyle(mode: EnergyLinkMode): EnergyLinkStyle {
 
   // At rest a cable is a dark sheath on the ground: its highlight only catches the light.
   return {
-    color: PIXI_WORLD.beltRailHighlight,
+    color: PIXI_WORLD.cableHighlight,
     width: 1,
-    alpha: 0.35,
+    alpha: 0.6,
   };
 }
 
@@ -335,18 +337,25 @@ function buildFlowComponents(engine: GameEngine, segments: readonly EnergyLinkSe
  *   the whole map and again only when links or buildings change.
  * - Highlights and pulse dots (`graphics`) are still at rest too (redrawn on
  *   the same change), and drawn every frame in the link tool, in one Graphics.
- * - The pending link preview follows the pointer in `previewLayer`, which the
- *   canvas mounts over the buildings.
+ * - `overlayLayer`, which the canvas mounts over the buildings, holds what
+ *   the sprites would hide: the joint of a link between touching footprints
+ *   (its plug, laid with the cables, and in the link tool its pulse, from
+ *   centre to centre) and the pending link following the pointer.
  */
 export class EnergyLinkRenderer {
   private readonly container: Container;
-  /** Over the buildings: the link being drawn from its source to the pointer. */
-  readonly previewLayer: Container;
+  /** Over the buildings: joints of touching footprints and the link being drawn. */
+  readonly overlayLayer: Container;
   private readonly shadow: Graphics;
   private readonly sheath: Graphics;
   private readonly graphics: Graphics;
   private readonly plugs: Graphics;
-  private readonly preview: Graphics;
+  /** Plugs of the links between touching footprints, laid with the cables. */
+  private readonly joints: Graphics;
+  /** Pulse across the joints and the pending link: drawn when `graphics` is. */
+  private readonly overlay: Graphics;
+  /** Centre to centre line of each joint, by link (`min:max` building ids). */
+  private jointLines = new Map<string, { readonly low: WorldPoint; readonly high: WorldPoint }>();
   private readonly textures: WorldTextures;
   private readonly engine: GameEngine;
   private readonly getState: () => LinkPreviewState;
@@ -366,6 +375,8 @@ export class EnergyLinkRenderer {
   private flowDotCountLastFrame = 0;
   private flowDotCountToConsumersLastFrame = 0;
   private flowDotCountToBatteriesLastFrame = 0;
+  private jointDotCountLastFrame = 0;
+  private jointCount = 0;
 
   constructor(app: Application, engine: GameEngine, getState: () => LinkPreviewState, options: EnergyLinkRendererOptions) {
     this.engine = engine;
@@ -381,9 +392,10 @@ export class EnergyLinkRenderer {
     this.plugs = new Graphics();
     this.container.addChild(shadowLayer, this.sheath, this.graphics, this.plugs);
     app.stage.addChild(this.container);
-    this.previewLayer = createWorldLayer();
-    this.preview = new Graphics();
-    this.previewLayer.addChild(this.preview);
+    this.overlayLayer = createWorldLayer();
+    this.joints = new Graphics();
+    this.overlay = new Graphics();
+    this.overlayLayer.addChild(this.joints, this.overlay);
     this.currentMode = getState().mode;
     this.fromStyle = getEnergyLinkStyle(this.currentMode);
     this.toStyle = this.fromStyle;
@@ -394,7 +406,7 @@ export class EnergyLinkRenderer {
 
   render(): void {
     const { viewport } = this.engine;
-    for (const layer of [this.container, this.previewLayer]) {
+    for (const layer of [this.container, this.overlayLayer]) {
       layer.x = -viewport.centerX * viewport.zoom + viewport.screenWidth / 2;
       layer.y = -viewport.centerY * viewport.zoom + viewport.screenHeight / 2;
       layer.scale.set(viewport.zoom);
@@ -416,7 +428,8 @@ export class EnergyLinkRenderer {
     this.lastRestKey = restKey;
 
     this.graphics.clear();
-    this.preview.clear();
+    this.overlay.clear();
+    this.jointDotCountLastFrame = 0;
     this.flowDotCountLastFrame = 0;
     this.flowDotCountToConsumersLastFrame = 0;
     this.flowDotCountToBatteriesLastFrame = 0;
@@ -456,7 +469,7 @@ export class EnergyLinkRenderer {
       if (src) {
         const start = footprintEdgeToward(src, previewState.mouseWorldPos);
         this.traceDashedLine(start.x, start.y, previewState.mouseWorldPos.x, previewState.mouseWorldPos.y);
-        this.preview.stroke({ color: PIXI.phosphor, width: 2, alpha: 0.55 });
+        this.overlay.stroke({ color: PIXI.phosphor, width: 2, alpha: 0.55 });
       }
     }
   }
@@ -464,54 +477,67 @@ export class EnergyLinkRenderer {
   destroy(): void {
     this.unsubscribeEngine();
     this.container.destroy({ children: true });
-    this.previewLayer.destroy({ children: true });
+    this.overlayLayer.destroy({ children: true });
   }
 
   private currentCableKey(): string {
     return `${this.engine.energyNetwork.version}:${this.engine.buildings.revision}`;
   }
 
-  /** Shadows, sheaths and plugs of every cable of the map: drawn once per change of the links. */
+  /** Shadows, sheaths, plugs and joints of every link of the map: drawn once per change of the links. */
   private layCables(): void {
     this.shadow.clear();
     this.sheath.clear();
     this.plugs.clear();
+    this.joints.clear();
+    this.jointLines = new Map();
+    this.jointCount = 0;
 
     let sheathed = false;
     for (const segment of this.linkSegments) {
       const { fromPoint: a, toPoint: b } = segment;
       const length = Math.hypot(b.x - a.x, b.y - a.y);
-      const angle = length > 0.001 ? Math.atan2(b.y - a.y, b.x - a.x) : this.centreLineAngle(segment);
-      if (length > 0.001) {
-        this.sheath.moveTo(a.x, a.y).lineTo(b.x, b.y);
-        sheathed = true;
-        // The shadow strip, stretched along the cable (soft across it, see `cableShadow`).
-        this.shadow
-          .setTransform(Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), a.x, a.y)
-          .texture(this.textures.cableShadow, NO_TINT, 0, -CABLE_SHADOW_HEIGHT / 2, length, CABLE_SHADOW_HEIGHT);
+      if (length <= 0.001) {
+        this.layJoint(segment);
+        continue;
       }
-      // A plug on each footprint edge, along the cable (one where touching footprints meet).
-      for (const end of length > 0.001 ? [a, b] : [a]) {
-        this.plugs
-          .setTransform(Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), end.x, end.y)
-          .texture(this.textures.plug, NO_TINT, -PLUG_SIZE / 2, -PLUG_SIZE / 2, PLUG_SIZE, PLUG_SIZE);
-      }
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      this.sheath.moveTo(a.x, a.y).lineTo(b.x, b.y);
+      sheathed = true;
+      // The shadow strip, stretched along the cable (soft across it, see `cableShadow`).
+      this.shadow
+        .setTransform(Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), a.x, a.y)
+        .texture(this.textures.cableShadow, NO_TINT, 0, -CABLE_SHADOW_HEIGHT / 2, length, CABLE_SHADOW_HEIGHT);
+      // A plug at each end, along the cable, resting just outside its footprint.
+      const ends = plugCentres(segment, PLUG_SIZE / 2);
+      for (const end of [ends.a, ends.b]) layPlug(this.plugs, this.textures, end, angle);
     }
     this.shadow.resetTransform();
     this.plugs.resetTransform();
+    this.joints.resetTransform();
     // Every sheath in one stroke.
     if (sheathed) this.sheath.stroke({ color: PIXI_WORLD.cableSheath, width: CABLE_SHEATH_WIDTH, cap: 'round' });
   }
 
-  /** Direction of the line between the two buildings' centres (a cable of no length has none of its own). */
-  private centreLineAngle(segment: EnergyLinkSegment): number {
+  /**
+   * A link between touching footprints has no cable to show: its plug sits
+   * on the shared edge over the sprites, and its pulse runs centre to centre.
+   */
+  private layJoint(segment: EnergyLinkSegment): void {
     const buildings = this.engine.getBuildings();
     const from = buildings.get(segment.fromId);
     const to = buildings.get(segment.toId);
-    if (!from || !to) return 0;
-    const a = footprintCenter(from);
-    const b = footprintCenter(to);
-    return Math.atan2(b.y - a.y, b.x - a.x);
+    if (!from || !to) return;
+    const fromCentre = footprintCenter(from);
+    const toCentre = footprintCenter(to);
+    const angle = Math.atan2(toCentre.y - fromCentre.y, toCentre.x - fromCentre.x);
+    layPlug(this.joints, this.textures, segment.fromPoint, angle);
+    const lowFirst = segment.fromId < segment.toId;
+    this.jointLines.set(linkKey(segment), {
+      low: lowFirst ? fromCentre : toCentre,
+      high: lowFirst ? toCentre : fromCentre,
+    });
+    this.jointCount += 1;
   }
 
   /** Adds a cable's highlight to the current path; false when the cable has no length. */
@@ -622,28 +648,41 @@ export class EnergyLinkRenderer {
     const alpha = Math.min(1, style.alpha * alphaScale);
 
     for (const segment of segments) {
-      const dx = segment.toPoint.x - segment.fromPoint.x;
-      const dy = segment.toPoint.y - segment.fromPoint.y;
+      let start = segment.fromPoint;
+      let end = segment.toPoint;
+      let target = this.graphics;
+      if (Math.hypot(end.x - start.x, end.y - start.y) <= 0.001) {
+        // A joint: the pulse crosses it from centre to centre, over the sprites.
+        const line = this.jointLines.get(linkKey(segment));
+        if (!line) continue;
+        const lowFirst = segment.fromId < segment.toId;
+        start = lowFirst ? line.low : line.high;
+        end = lowFirst ? line.high : line.low;
+        target = this.overlay;
+      }
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
       const length = Math.hypot(dx, dy);
       if (length <= 0.001) continue;
 
       const ux = dx / length;
       const uy = dy / length;
       for (let d = offset; d < length; d += FLOW_DOT_SPACING) {
-        const x = segment.fromPoint.x + ux * d;
-        const y = segment.fromPoint.y + uy * d;
+        const x = start.x + ux * d;
+        const y = start.y + uy * d;
 
         if (x < wx0 || x > wx1 || y < wy0 || y > wy1) continue;
 
-        this.graphics.circle(x, y, FLOW_DOT_RADIUS).fill({ color: PIXI.phosphor, alpha });
+        target.circle(x, y, FLOW_DOT_RADIUS).fill({ color: PIXI.phosphor, alpha });
         count += 1;
+        if (target === this.overlay) this.jointDotCountLastFrame += 1;
       }
     }
 
     return count;
   }
 
-  /** Adds the dashes of a line to the preview path; the caller strokes them. */
+  /** Adds the dashes of a line to the overlay path; the caller strokes them. */
   private traceDashedLine(x0: number, y0: number, x1: number, y1: number): void {
     const dx = x1 - x0;
     const dy = y1 - y0;
@@ -660,7 +699,7 @@ export class EnergyLinkRenderer {
       const fromY = y0 + uy * cursor;
       const toX = x0 + ux * dashEnd;
       const toY = y0 + uy * dashEnd;
-      this.preview.moveTo(fromX, fromY).lineTo(toX, toY);
+      this.overlay.moveTo(fromX, fromY).lineTo(toX, toY);
       cursor = dashEnd + PREVIEW_DASH_GAP;
     }
   }
@@ -689,6 +728,20 @@ export class EnergyLinkRenderer {
 
     return interpolateEnergyLinkStyle(this.fromStyle, this.toStyle, easeOutCubic(elapsed / LINK_TRANSITION_MS));
   }
+}
+
+/** One key per link, whichever way it is oriented. */
+function linkKey(segment: EnergyLinkSegment): string {
+  return segment.fromId < segment.toId ? `${segment.fromId}:${segment.toId}` : `${segment.toId}:${segment.fromId}`;
+}
+
+/** Adds a plug centred on `at`, turned to `angle`, to `target`. */
+function layPlug(target: Graphics, textures: WorldTextures, at: WorldPoint, angle: number): void {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  target
+    .setTransform(cos, sin, -sin, cos, at.x, at.y)
+    .texture(textures.plug, NO_TINT, -PLUG_SIZE / 2, -PLUG_SIZE / 2, PLUG_SIZE, PLUG_SIZE);
 }
 
 /** True when the segment's box meets the given box (world px). */

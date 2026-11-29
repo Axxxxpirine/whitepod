@@ -106,6 +106,21 @@ export function cableEndpoints(from: Building, to: Building): { a: WorldPoint; b
   };
 }
 
+/**
+ * Where the plugs of a cable sit: `inset` px inside each end along the cable,
+ * so a plug `2 * inset` long rests just outside its footprint. On a cable
+ * shorter than two plugs, both meet in its middle.
+ */
+export function plugCentres(segment: EnergyLinkSegment, inset: number): { a: WorldPoint; b: WorldPoint } {
+  const { fromPoint: a, toPoint: b } = segment;
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  if (length <= 1e-6) return { a, b };
+  const shift = Math.min(inset, length / 2) / length;
+  const dx = (b.x - a.x) * shift;
+  const dy = (b.y - a.y) * shift;
+  return { a: { x: a.x + dx, y: a.y + dy }, b: { x: b.x - dx, y: b.y - dy } };
+}
+
 /** Unit direction of a segment, turned to point right (or down when vertical); null when it has no length. */
 function canonicalDirection(segment: EnergyLinkSegment): { ux: number; uy: number; length: number } | null {
   let dx = segment.toPoint.x - segment.fromPoint.x;

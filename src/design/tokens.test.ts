@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { DESIGN_TOKENS } from './tokens';
+import { DESIGN_TOKENS, PIXI_WORLD } from './tokens';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cssSource = readFileSync(resolve(here, '../index.css'), 'utf8');
@@ -112,5 +112,22 @@ describe('layers', () => {
     const src = readFileSync(resolve(here, '../components/screens/StartScreen.tsx'), 'utf8');
     expect(src).toMatch(/\bz-screen\b/);
     expect(DESIGN_TOKENS.layer.screen).toBeLessThan(DESIGN_TOKENS.layer.dialog);
+  });
+});
+
+describe('world', () => {
+  const luminance = (rgb: number) => 0.2126 * ((rgb >> 16) & 0xff) + 0.7152 * ((rgb >> 8) & 0xff) + 0.0722 * (rgb & 0xff);
+
+  it('every world colour reaches Pixi', () => {
+    for (const [key, value] of Object.entries(DESIGN_TOKENS.world)) {
+      if (typeof value === 'object' && 'pixi' in value) {
+        expect(PIXI_WORLD[key as keyof typeof PIXI_WORLD], key).toBe(value.pixi);
+      }
+    }
+  });
+
+  it('lights the cable edge a notch above the belt rails, over a dark sheath', () => {
+    expect(luminance(PIXI_WORLD.cableHighlight)).toBeGreaterThan(luminance(PIXI_WORLD.beltRailHighlight));
+    expect(luminance(PIXI_WORLD.cableSheath)).toBeLessThan(luminance(PIXI_WORLD.beltRail));
   });
 });

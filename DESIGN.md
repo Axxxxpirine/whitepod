@@ -99,7 +99,7 @@ A level only uses the levels below it.
 
 - **Belts:** metal chassis with side rails and rivets, rollers that scroll only while the run carries items (one speed per tier), rounded corners, end caps; fast belts get a distinct rail trim; saturated runs are tinted amber.
 - **Ports:** the sprites already carry painted openings, so no plate is drawn over them. A small light sits on each connected opening: `phosphor` for an input, `ink` for an output.
-- **Energy links:** a cable lying on the ground with a plug at each end and a phosphor pulse travelling along it. Cables sit under buildings and belts.
+- **Energy links:** a cable lying on the ground (`cableSheath`, lit edge `cableHighlight`) with a plug at each end, just outside each footprint, and a phosphor pulse travelling along it in the link tool. Cables sit under buildings and belts; a link between touching footprints shows its plug over the sprites on the shared edge, and its pulse crosses it from centre to centre.
 - **Machine status:** breathing phosphor = running; steady amber = waiting for input; blinking amber with a tag = unpowered or exhausted deposit; red with a tag = bad input or blocked output; off = idle.
 - **Map text:** status tags and cost labels are drawn at a constant screen size (at least 14 px, times the UI scale) and hidden below a zoom of 0.75.
 - **Selection:** phosphor corner brackets. **Placement preview:** phosphor outline and tinted ghost, obstructing tiles in red.

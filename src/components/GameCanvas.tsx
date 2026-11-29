@@ -341,8 +341,8 @@ export function GameCanvas() {
         const { selectedTool, hoverTile, beltPreview, currentBuildingRotation } = useGameStore.getState();
         return { selectedTool, hoverTile, beltPreview, currentBuildingRotation };
       });
-      // Over the buildings, under the fog: the link being drawn follows the pointer.
-      app.stage.addChild(energyLinkRenderer.previewLayer);
+      // Over the buildings, under the fog: joints of touching footprints and the link being drawn.
+      app.stage.addChild(energyLinkRenderer.overlayLayer);
       fogOfWarRenderer = new FogOfWarRenderer(app, engine, () => {
         const { selectedTool, hoverTile } = useGameStore.getState();
         return { selectedTool, hoverTile };
