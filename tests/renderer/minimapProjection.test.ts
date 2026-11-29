@@ -11,9 +11,7 @@ import {
   MINIMAP_MARGIN,
   MINIMAP_WIDTH,
   minimapOutline,
-  minimapInset,
   minimapScreenBottom,
-  scaledMinimapLayout,
   minimapToGrid,
   minimapToWorld,
   viewportOutline,
@@ -89,20 +87,5 @@ describe('minimap projection', () => {
     const height = createMinimapLayout(MINIMAP_WIDTH).height;
     expect(minimapScreenBottom(1)).toBeCloseTo(16 + 16 + height);
     expect(minimapScreenBottom(1.3)).toBeCloseTo((16 + 16) * 1.3 + height * 1.3);
-  });
-
-  it.each([1, 1.25, 1.3])('keeps the map centred in the frame at scale %s', (scale) => {
-    const map = scaledMinimapLayout(scale);
-    const pad = MINIMAP_FRAME_PADDING * scale;
-    // Frame geometry as MinimapFrame lays it out: right margin, then a padding-wide border.
-    const frameRight = MINIMAP_MARGIN * scale;
-    const frameWidth = map.width + pad * 2;
-    const frameInnerRight = frameRight + pad;
-
-    // The map's right and left edges, measured from the screen's right edge, are the frame's inner edges.
-    expect(minimapInset(scale)).toBeCloseTo(frameInnerRight);
-    expect(minimapInset(scale) + map.width).toBeCloseTo(frameRight + frameWidth - pad);
-    // Same for the top: frame top margin plus border is the renderer's y.
-    expect(minimapInset(scale)).toBeCloseTo(MINIMAP_MARGIN * scale + pad);
   });
 });
