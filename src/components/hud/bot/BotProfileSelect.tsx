@@ -13,7 +13,7 @@ export function BotProfileSelect({ value, onChange }: BotProfileSelectProps) {
       aria-label="Profil du bot"
       value={value}
       onChange={(e) => onChange(e.target.value as BotProfileId)}
-      className="min-w-0 flex-1 px-2 py-1"
+      className="min-w-0 flex-1 basis-24 px-2 py-1"
     >
       {BOT_PROFILES.map((profile) => (
         <option key={profile.id} value={profile.id}>

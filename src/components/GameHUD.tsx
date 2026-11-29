@@ -1,8 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
-import { useGameStore } from '@/store/useGameStore';
+import { useCallback, useRef } from 'react';
 import { BuildBar } from './hud/BuildBar';
 import { CoordinatesChip } from './hud/CoordinatesChip';
-import { DevPanel } from './hud/DevPanel';
 import { GoalCard } from './hud/GoalCard';
 import { HelpCard } from './hud/HelpCard';
 import { HudDock } from './hud/HudDock';
@@ -18,15 +16,14 @@ import { useUiScale } from './hud/useUiScale';
 /** Zone layout only: each zone owns its content and its own subscriptions. */
 export function GameHUD() {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [simulationOpen, setSimulationOpen] = useState(false);
 
   const measure = useCallback(() => measureHud(rootRef.current), []);
-  useUiScale({ observe: rootRef, measure });
-
-  const toggleSimulation = () => {
-    if (simulationOpen) useGameStore.getState().engine?.emitSfx({ type: 'ui_back', context: 'debug_close' });
-    setSimulationOpen(!simulationOpen);
-  };
+  // Always-visible zones only: the dev and settings popovers are not part of the measure.
+  const observe = useCallback(
+    () => [rootRef.current, ...(rootRef.current?.querySelectorAll('[data-hud-zone], [data-hud]') ?? [])],
+    [],
+  );
+  useUiScale({ observe, measure });
 
   return (
     <div ref={rootRef} className="pointer-events-none fixed inset-0 z-50 select-none">
@@ -55,8 +52,7 @@ export function GameHUD() {
         </div>
 
         <div data-hud="right" className="flex flex-col items-end gap-2 justify-self-end">
-          <DevPanel simulationOpen={simulationOpen} />
-          <HudDock simulationOpen={simulationOpen} onToggleSimulation={toggleSimulation} />
+          <HudDock />
         </div>
       </div>
     </div>

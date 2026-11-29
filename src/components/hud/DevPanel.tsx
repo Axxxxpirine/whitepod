@@ -36,12 +36,14 @@ function exportActions() {
 }
 
 /**
- * Developer tools, available in every mode: bot controls, the simulation section
- * (opened from the dock), the engine console and the action export.
+ * Expanded developer tools, a popover above the dock (never part of the HUD measure):
+ * bot controls, the simulation section, the engine console and the action export.
+ * Available in every mode.
  */
 export function DevPanel({ simulationOpen }: { simulationOpen: boolean }) {
   const engine = useGameStore((s) => s.engine);
-  const actionCount = useGameStore((s) => s.actionLogger?.getActions().length ?? 0);
+  // A counter read, not a copy of the log, and only while this popover is open.
+  const actionCount = useGameStore((s) => s.actionLogger?.getCount() ?? 0);
   const [consoleOpen, setConsoleOpen] = useState(false);
 
   const toggleConsole = () => {
@@ -50,7 +52,12 @@ export function DevPanel({ simulationOpen }: { simulationOpen: boolean }) {
   };
 
   return (
-    <Panel variant="dev" className="pointer-events-auto flex w-dev max-w-[calc(100vw-2rem)] flex-col gap-3 px-4 pb-4 pt-8">
+    <Panel
+      variant="dev"
+      aria-label="Outils de développement"
+      role="region"
+      className="absolute bottom-full right-0 z-hud mb-3 flex max-h-[70vh] w-dev max-w-[calc(100vw-2rem)] flex-col gap-3 overflow-y-auto px-4 pb-4 pt-8"
+    >
       <BotControlsPanel />
 
       {simulationOpen && (

@@ -56,6 +56,11 @@ export class ActionLogger {
     if (this.canWrite()) saveActionLog(this.sessionId, this.actions, this.storage);
   }
 
+  /** Number of logged actions, without copying the log. */
+  getCount(): number {
+    return this.actions.length;
+  }
+
   getActions(): LoggedAction[] {
     return [...this.actions];
   }

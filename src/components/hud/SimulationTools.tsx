@@ -73,7 +73,8 @@ export function SimulationTools({ consumers }: SimulationToolsProps) {
 
       <div className="flex flex-col gap-2">
         <Slider
-          label="Heure de la simulation"
+          label="Temps (0h-24h)"
+          ariaLabel="Heure de la simulation"
           min={0}
           max={1}
           step={0.001}

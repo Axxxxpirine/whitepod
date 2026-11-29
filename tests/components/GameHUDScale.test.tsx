@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameHUD } from '@/components/GameHUD';
 import { measureHud } from '@/components/hud/measureHud';
@@ -54,6 +54,23 @@ describe('GameHUD scale measurement', () => {
     render(<GameHUD />);
     // 1200 / 1400 at applied scale 1, floored to a hundredth.
     expect(useGameStore.getState().effectiveUiScale).toBe(0.85);
+  });
+
+  it('does not change the scale when the dev or settings popovers open and close', () => {
+    vi.stubGlobal('innerWidth', 1200);
+    vi.stubGlobal('innerHeight', 900);
+    const { container } = render(<GameHUD />);
+    const root = container.firstElementChild as HTMLElement;
+    const before = { scale: useGameStore.getState().effectiveUiScale, size: measureHud(root) };
+
+    fireEvent.click(screen.getByRole('button', { name: 'Outils de développement' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Outils de simulation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    expect(measureHud(root)).toEqual(before.size);
+    expect(useGameStore.getState().effectiveUiScale).toBe(before.scale);
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    expect(measureHud(root)).toEqual(before.size);
+    expect(useGameStore.getState().effectiveUiScale).toBe(before.scale);
   });
 
   it('keeps the chosen scale when the HUD fits', () => {

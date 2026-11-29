@@ -82,4 +82,47 @@ describe('useUiScale', () => {
     }
     expect(new Set(values.slice(1)).size).toBe(1);
   });
+
+  it('re-measures when an observed zone resizes, and observes zones that mount later', () => {
+    const observed: Element[] = [];
+    const callbacks: Array<() => void> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          callbacks.push(cb);
+        }
+        observe(el: Element) {
+          observed.push(el);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const root = document.createElement('div');
+    const zoneA = document.createElement('div');
+    const zoneB = document.createElement('div');
+    root.append(zoneA);
+    let zones: Element[] = [root, zoneA];
+    let required = 1000;
+    const measure = vi.fn(() => ({ width: required, height: 100 }));
+    const observe = () => zones;
+
+    setViewport(1000, 768);
+    useGameStore.setState({ uiScale: 1, effectiveUiScale: 1 });
+    document.documentElement.style.setProperty('--ui-scale', '1');
+    renderHook(() => useUiScale({ observe, measure }));
+    expect(useGameStore.getState().effectiveUiScale).toBe(1);
+    expect(observed).toEqual([root, zoneA]);
+
+    // A zone grows: the observer fires and the scale follows.
+    required = 1250;
+    act(() => callbacks[callbacks.length - 1]());
+    expect(useGameStore.getState().effectiveUiScale).toBe(0.8);
+
+    // A zone mounted later is picked up on the next update.
+    zones = [root, zoneA, zoneB];
+    act(() => callbacks[callbacks.length - 1]());
+    expect(observed).toContain(zoneB);
+  });
 });

@@ -25,6 +25,8 @@ function zeroDelta() {
   return Object.fromEntries(RESOURCE_ENTRIES.map((r) => [r.key, 0])) as Record<string, number> as never;
 }
 
+const openDev = () => fireEvent.click(screen.getByRole('button', { name: 'Outils de développement' }));
+
 const stat = (name: string) => within(screen.getByRole('group', { name }));
 
 function countUncoveredResources(engine: GameEngine): number {
@@ -313,8 +315,77 @@ describe('GameHUD', () => {
     expect(useGameStore.getState().pendingEnergyLinkSource).toBeNull();
   });
 
+  it('keeps the dev panel collapsed to a header until it is expanded', () => {
+    render(<GameHUD />);
+
+    const header = screen.getByRole('button', { name: 'Outils de développement' });
+    expect(header).toHaveTextContent('DEV');
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('img', { name: 'Bot à l\'arrêt' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Démarrer' })).not.toBeInTheDocument();
+
+    fireEvent.click(header);
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
+
+    fireEvent.click(header);
+    expect(screen.queryByRole('button', { name: 'Démarrer' })).not.toBeInTheDocument();
+  });
+
+  it('opens the popovers out of flow, above the HUD, and only one at a time', () => {
+    render(<GameHUD />);
+    const row = document.querySelector('[data-hud="row"]') as HTMLElement;
+    expect(row.className).not.toMatch(/\bz-hud\b/);
+
+    openDev();
+    const dev = screen.getByRole('region', { name: 'Outils de développement' });
+    expect(dev.className).toMatch(/\babsolute\b/);
+    expect(dev.className).toMatch(/\bz-hud\b/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    expect(screen.queryByRole('region', { name: 'Outils de développement' })).not.toBeInTheDocument();
+    const settings = screen.getByText('Paramètres', { selector: 'span' }).closest('[data-variant]') as HTMLElement;
+    expect(settings.className).toMatch(/\babsolute\b/);
+    expect(settings.className).toMatch(/\bz-hud\b/);
+  });
+
+  it('closes a popover on a click outside the dock', () => {
+    render(<GameHUD />);
+    openDev();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('button', { name: 'Démarrer' })).not.toBeInTheDocument();
+  });
+
+  it('lets dev rows wrap instead of overflowing the dev panel width', () => {
+    render(<GameHUD />);
+    openDev();
+    const dev = screen.getByRole('region', { name: 'Outils de développement' });
+    for (const label of ['Démarrer', 'Appliquer']) {
+      const row = within(dev).getByRole('button', { name: new RegExp(label) }).parentElement as HTMLElement;
+      expect(row.className).toMatch(/\bflex-wrap\b/);
+    }
+    const profile = within(dev).getByLabelText('Profil du bot');
+    expect(profile.className).toMatch(/\bmin-w-0\b/);
+    expect(dev.className).toMatch(/\bmax-w-\[calc\(100vw-2rem\)\]/);
+  });
+
+  it('shows the original slider captions while keeping the accessible names', () => {
+    render(<GameHUD />);
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    expect(screen.getByText('Volume musique')).toBeInTheDocument();
+    expect(screen.getByText('Volume effets')).toBeInTheDocument();
+    expect(screen.getAllByText('100%').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByLabelText('Volume de la musique')).toBeInTheDocument();
+    expect(screen.getByLabelText('Volume des effets')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Outils de simulation' }));
+    expect(screen.getByText('Temps (0h-24h)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Heure de la simulation')).toBeInTheDocument();
+  });
+
   it('keeps the console toggle working from the dev panel', () => {
     render(<GameHUD />);
+    openDev();
 
     fireEvent.click(screen.getByRole('button', { name: /Console/ }));
     expect(screen.getByPlaceholderText('engine.placeResource(10, 10, 1)')).toBeInTheDocument();
@@ -324,6 +395,7 @@ describe('GameHUD', () => {
     const engine = makeEngine();
     useGameStore.setState({ engine });
     render(<GameHUD />);
+    openDev();
 
     fireEvent.click(screen.getByRole('button', { name: /Console/ }));
     const input = screen.getByPlaceholderText('engine.placeResource(10, 10, 1)');
@@ -336,6 +408,7 @@ describe('GameHUD', () => {
 
   it('frames the dev tools as a dev panel and exports actions from it', () => {
     render(<GameHUD />);
+    openDev();
 
     const dev = document.querySelector('[data-variant="dev"]');
     expect(dev).not.toBeNull();
@@ -376,6 +449,7 @@ describe('GameHUD', () => {
     engine.generateMap(42);
     useGameStore.setState({ engine });
     render(<GameHUD />);
+    openDev();
 
     expect(screen.getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Outils de simulation' }));
@@ -435,6 +509,7 @@ describe('GameHUD', () => {
     useGameStore.setState({ botControls: { start, stop } });
 
     render(<GameHUD />);
+    openDev();
 
     fireEvent.click(screen.getByRole('button', { name: 'Démarrer' }));
     expect(start).toHaveBeenCalled();
@@ -452,6 +527,7 @@ describe('GameHUD', () => {
     useGameStore.setState({ engine, newGameMode: 'sandbox', selectedBotProfileId: 'master', seedInput: '42' });
 
     render(<><GameHUD /><DialogHost /></>);
+    openDev();
 
     fireEvent.change(screen.getByLabelText('Profil du bot'), { target: { value: 'connector' } });
     fireEvent.change(screen.getByLabelText('Graine de la carte'), { target: { value: '77' } });
@@ -479,6 +555,7 @@ describe('GameHUD', () => {
     useGameStore.setState({ engine, seedInput: '42' });
 
     render(<><GameHUD /><DialogHost /></>);
+    openDev();
 
     fireEvent.change(screen.getByLabelText('Graine de la carte'), { target: { value: '77' } });
     const apply = screen.getByRole('button', { name: /Appliquer/ });
@@ -500,6 +577,7 @@ describe('GameHUD', () => {
     const engine = makeEngine();
     useGameStore.setState({ engine, seedInput: String(engine.mapSeed) });
     render(<GameHUD />);
+    openDev();
     fireEvent.click(screen.getByRole('button', { name: /Appliquer/ }));
     fireEvent.keyDown(screen.getByLabelText('Graine de la carte'), { key: 'Enter' });
     expect(useGameStore.getState().engine).toBe(engine);

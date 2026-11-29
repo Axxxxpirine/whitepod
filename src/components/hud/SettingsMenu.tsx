@@ -17,7 +17,7 @@ export function SettingsMenu({ onMainMenu }: { onMainMenu: () => void }) {
   const setLinkSolarOnPlacement = useGameStore((s) => s.setLinkSolarOnPlacement);
 
   return (
-    <Panel variant="floating" arrow="bottom" className="absolute bottom-full right-0 mb-3 flex w-dev flex-col gap-3 p-4">
+    <Panel variant="floating" arrow="bottom" className="absolute bottom-full right-0 z-hud mb-3 flex w-dev max-w-[calc(100vw-2rem)] flex-col gap-3 p-4">
       <Kicker>Paramètres</Kicker>
 
       <div title="Après pose d'un panneau solaire, passe en mode lien">
@@ -25,7 +25,9 @@ export function SettingsMenu({ onMainMenu }: { onMainMenu: () => void }) {
       </div>
 
       <Slider
-        label="Volume de la musique"
+        label="Volume musique"
+        ariaLabel="Volume de la musique"
+        endMarkers={['0%', '100%']}
         min={0}
         max={100}
         value={Math.round(musicVolume * 100)}
@@ -33,7 +35,9 @@ export function SettingsMenu({ onMainMenu }: { onMainMenu: () => void }) {
         format={percent}
       />
       <Slider
-        label="Volume des effets"
+        label="Volume effets"
+        ariaLabel="Volume des effets"
+        endMarkers={['0%', '100%']}
         min={0}
         max={100}
         value={Math.round(sfxVolume * 100)}

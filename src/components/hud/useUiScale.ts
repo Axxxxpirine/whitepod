@@ -3,8 +3,12 @@ import { computeEffectiveUiScale } from '@/game/ui/uiScale';
 import { useGameStore } from '@/store/useGameStore';
 
 export interface UiScaleOptions {
-  /** Element whose size changes should trigger a re-measure (window resize always does). */
-  readonly observe: RefObject<HTMLElement | null>;
+  /**
+   * Element(s) whose size changes should trigger a re-measure (window resize always does).
+   * A getter is re-evaluated after every update, so zones that mount later get observed;
+   * the first element is also watched for children being added or removed.
+   */
+  readonly observe: RefObject<HTMLElement | null> | (() => readonly (Element | null)[]);
   /**
    * The HUD's natural content size in CSS pixels at the scale currently applied,
    * or null when it is not mounted. It MUST NOT depend on the viewport size
@@ -46,13 +50,43 @@ export function useUiScale({ observe, measure }: UiScaleOptions): void {
       if (next !== effectiveUiScale) setEffectiveUiScale(next);
     };
 
-    update();
-    const observer = new ResizeObserver(update);
-    if (observe.current) observer.observe(observe.current);
-    window.addEventListener('resize', update);
+    const targets = (): Element[] =>
+      (typeof observe === 'function' ? observe() : [observe.current]).filter(
+        (el): el is Element => el !== null,
+      );
+    const observed = new Set<Element>();
+    const observer = new ResizeObserver(() => run());
+    const sync = () => {
+      const current = new Set(targets());
+      observed.forEach((el) => {
+        if (!current.has(el)) {
+          observer.unobserve(el);
+          observed.delete(el);
+        }
+      });
+      current.forEach((el) => {
+        if (!observed.has(el)) {
+          observer.observe(el);
+          observed.add(el);
+        }
+      });
+    };
+
+    const run = () => {
+      update();
+      sync();
+    };
+    run();
+    // Zones appear and disappear (the status panel needs an engine): a ResizeObserver cannot see
+    // an element that was not there when it was set up.
+    const root = targets()[0];
+    const mutations = root ? new MutationObserver(run) : null;
+    if (root) mutations?.observe(root, { childList: true, subtree: true });
+    window.addEventListener('resize', run);
     return () => {
       observer.disconnect();
-      window.removeEventListener('resize', update);
+      mutations?.disconnect();
+      window.removeEventListener('resize', run);
     };
   }, [chosen, observe, measure]);
 }

@@ -7,13 +7,18 @@ type SliderProps = {
   max: number;
   step?: number;
   onChange: (value: number) => void;
+  /** Visible label. */
   label: string;
+  /** Accessible name when it must differ from the visible label. */
+  ariaLabel?: string;
+  /** Captions under the track, left and right (e.g. the range ends). */
+  endMarkers?: readonly [string, string];
   format?: (value: number) => string;
   className?: string;
 };
 
 /** Labelled range input with a mono readout of the current value. */
-export function Slider({ value, min, max, step = 1, onChange, label, format, className }: SliderProps) {
+export function Slider({ value, min, max, step = 1, onChange, label, ariaLabel, endMarkers, format, className }: SliderProps) {
   const id = useId();
   return (
     <div className={cn('flex flex-col gap-1', className)}>
@@ -25,6 +30,7 @@ export function Slider({ value, min, max, step = 1, onChange, label, format, cla
       </div>
       <input
         id={id}
+        aria-label={ariaLabel}
         type="range"
         min={min}
         max={max}
@@ -33,6 +39,12 @@ export function Slider({ value, min, max, step = 1, onChange, label, format, cla
         onChange={(e) => onChange(Number(e.target.value))}
         className="h-2 w-full cursor-pointer appearance-none rounded-sm bg-screen accent-phosphor shadow-well focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor"
       />
+      {endMarkers && (
+        <div className="flex justify-between font-mono text-small tabular-nums text-ink-muted">
+          <span>{endMarkers[0]}</span>
+          <span>{endMarkers[1]}</span>
+        </div>
+      )}
     </div>
   );
 }

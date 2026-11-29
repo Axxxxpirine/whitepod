@@ -64,6 +64,18 @@ describe('Slider', () => {
   });
 });
 
+describe('Slider labels', () => {
+  it('keeps a distinct accessible name and shows end markers', () => {
+    render(
+      <Slider value={5} min={0} max={10} onChange={() => {}} label="Volume musique" ariaLabel="Volume de la musique" endMarkers={['0%', '100%']} />,
+    );
+    expect(screen.getByText('Volume musique')).toBeInTheDocument();
+    expect(screen.getByLabelText('Volume de la musique')).toHaveAttribute('type', 'range');
+    expect(screen.getByText('0%')).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+  });
+});
+
 describe('Button', () => {
   it('exposes its variant and is a native button', () => {
     render(<Button variant="danger">Supprimer</Button>);

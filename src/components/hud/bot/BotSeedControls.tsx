@@ -9,7 +9,7 @@ interface BotSeedControlsProps {
 
 export function BotSeedControls({ value, onChange, canApply, onApply }: BotSeedControlsProps) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Kicker>Graine</Kicker>
       <TextInput
         aria-label="Graine de la carte"
@@ -19,7 +19,7 @@ export function BotSeedControls({ value, onChange, canApply, onApply }: BotSeedC
         onKeyDown={(e) => {
           if (e.key === 'Enter') onApply();
         }}
-        className="w-24 px-2 py-1 tabular-nums"
+        className="w-24 min-w-0 px-2 py-1 tabular-nums"
       />
       <Button disabled={!canApply} onClick={onApply} className="px-2 py-1">
         Appliquer
