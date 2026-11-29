@@ -27,7 +27,7 @@ export function DialogHost() {
   return (
     <div
       data-testid="dialog-backdrop"
-      className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"
+      className="fixed inset-0 z-dialog grid place-items-center bg-black/60 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) resolveDialog(false);
       }}

@@ -62,6 +62,8 @@ export const DESIGN_TOKENS = {
     glow: '0 0 6px rgba(141, 255, 176, 0.45)',
     grain: 'repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px)',
   },
+  // Stacking scale mirrored by --z-* in src/index.css. Legacy HUD/StartScreen values (z-10, z-[60]) adopt it in their tasks.
+  layer: { hud: 10, screen: 60, dialog: 70 },
   radius: { none: 0, sm: 2, md: 4, pill: 9999 },
   spacing: [2, 4, 8, 12, 16, 24, 32, 48, 64] as const,
   motion: {

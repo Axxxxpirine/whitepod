@@ -79,3 +79,19 @@ describe('elevation', () => {
     }
   });
 });
+
+describe('layers', () => {
+  it('every layer is declared in index.css and the dialog is above the start screen', () => {
+    for (const [key, value] of Object.entries(DESIGN_TOKENS.layer)) {
+      expect(cssSource).toContain(`--z-${key}: ${value};`);
+    }
+    expect(DESIGN_TOKENS.layer.dialog).toBeGreaterThan(DESIGN_TOKENS.layer.screen);
+    expect(DESIGN_TOKENS.layer.screen).toBeGreaterThan(DESIGN_TOKENS.layer.hud);
+  });
+  it('StartScreen z-index stays below the dialog layer', () => {
+    const src = readFileSync(resolve(here, '../components/StartScreen.tsx'), 'utf8');
+    const m = src.match(/\bz-\[(\d+)\]/);
+    expect(m).not.toBeNull();
+    expect(Number(m![1])).toBeLessThan(DESIGN_TOKENS.layer.dialog);
+  });
+});

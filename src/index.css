@@ -47,6 +47,11 @@
   --shadow-glow: 0 0 6px rgba(141, 255, 176, 0.45);
   --grain-panel: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px);
 
+  /* Stacking scale (DESIGN_TOKENS.layer): the dialog sits above every screen. */
+  --z-hud: 10;
+  --z-screen: 60;
+  --z-dialog: 70;
+
   --animate-light-breathe: light-breathe 2.4s ease-in-out infinite;
   --animate-light-blink: light-blink 0.9s steps(1, end) infinite;
 
@@ -133,6 +138,10 @@
 @utility bg-grain {
   background-image: var(--grain-panel);
 }
+
+@utility z-hud { z-index: var(--z-hud); }
+@utility z-screen { z-index: var(--z-screen); }
+@utility z-dialog { z-index: var(--z-dialog); }
 
 /* Phosphor glow on text (readouts), kept small enough not to blur. */
 @utility text-glow {
