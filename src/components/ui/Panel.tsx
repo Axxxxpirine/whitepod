@@ -1,10 +1,10 @@
-import type { HTMLAttributes } from 'react';
+import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 export type PanelVariant = 'default' | 'floating' | 'dev';
 export type PanelArrow = 'top' | 'bottom' | null;
 
-type PanelProps = HTMLAttributes<HTMLDivElement> & {
+type PanelProps = ComponentProps<'div'> & {
   variant?: PanelVariant;
   /** Only drawn on `floating` panels (tooltips, popovers). */
   arrow?: PanelArrow;

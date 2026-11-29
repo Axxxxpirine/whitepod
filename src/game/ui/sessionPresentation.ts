@@ -30,7 +30,7 @@ export function describeSession(summary: SavedSessionSummary): string {
 export function confirmWorldReplacement(engine: GameEngine, replacement: string): Promise<boolean> {
   return requestDialog({
     title: 'Effacer la partie en cours ?',
-    body: `Effacer la partie en cours et ${replacement} ?\n\n${describeSession(summarizeEngine(engine))}`,
+    body: `Pour ${replacement}, la partie en cours sera effacée.\n${describeSession(summarizeEngine(engine))}`,
     confirmLabel: 'Effacer et continuer',
     cancelLabel: 'Annuler',
     tone: 'danger',

@@ -11,6 +11,7 @@ import {
   SOLAR_PANEL_BUILDING_TYPE_ID,
 } from '@/game/data/buildingCatalog';
 import { RESOURCE_ENTRIES } from '@/game/ui/resourcePresentation';
+import { describeSession, summarizeEngine } from '@/game/ui/sessionPresentation';
 import { GameEngine } from '@/game/engine/GameEngine';
 import { Direction, ResourceType, TileType } from '@/game/types';
 
@@ -535,7 +536,10 @@ describe('GameHUD', () => {
 
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Effacer la partie en cours ?');
-    expect(dialog).toHaveTextContent('Effacer la partie en cours et recommencer avec la graine 77 ?');
+    const body = screen.getByText(/^Pour recommencer avec la graine 77, la partie en cours sera effacée\./);
+    // The summary of the game it replaces sits on its own line.
+    expect(body.textContent).toBe('Pour recommencer avec la graine 77, la partie en cours sera effacée.\n' + describeSession(summarizeEngine(engine)));
+    expect(body.className).toMatch(/\bwhitespace-pre-line\b/);
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(useGameStore.getState().engine).toBe(engine);

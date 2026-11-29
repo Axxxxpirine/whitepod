@@ -1,29 +1,49 @@
-import { useEffect, useId } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
+import { DESIGN_TOKENS } from '@/design/tokens';
 import { Button } from './Button';
 import { Panel } from './Panel';
 import { Title } from './Title';
 import { resolveDialog, useDialogStore } from './dialogStore';
+import { trapTabFocus, useSwallowGameKeys } from './useSwallowGameKeys';
 
 /** Renders the dialog currently requested through `requestDialog`. Mount once. */
 export function DialogHost() {
   const current = useDialogStore((s) => s.current);
+  const open = current !== null;
   const titleId = useId();
   const bodyId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const initialRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!current) return;
-    const onKey = (e: KeyboardEvent) => {
+  // Modal: no game shortcut under it; Escape cancels, Tab stays inside.
+  useSwallowGameKeys(open, {
+    layer: DESIGN_TOKENS.layer.dialog,
+    onKey: (e) => {
       if (e.key === 'Escape') {
-        e.stopPropagation();
+        e.preventDefault();
         resolveDialog(false);
+      } else {
+        trapTabFocus(e, panelRef.current);
       }
+    },
+  });
+
+  // Focus goes back where it was once the last queued dialog has closed.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      if (previous?.isConnected) previous.focus();
     };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open]);
+  // Each dialog starts on its safe answer: Cancel when confirming destroys something.
+  useLayoutEffect(() => {
+    initialRef.current?.focus();
   }, [current]);
 
   if (!current) return null;
   const danger = current.tone === 'danger';
+  const focusCancel = danger && current.cancelLabel !== undefined;
   return (
     <div
       data-testid="dialog-backdrop"
@@ -33,6 +53,7 @@ export function DialogHost() {
       }}
     >
       <Panel
+        ref={panelRef}
         variant="floating"
         role="alertdialog"
         aria-modal="true"
@@ -43,16 +64,20 @@ export function DialogHost() {
         <Title id={titleId} className={danger ? 'text-red' : undefined}>
           {current.title}
         </Title>
-        <p id={bodyId} className="font-sans text-body text-ink-muted">
+        <p id={bodyId} className="whitespace-pre-line font-sans text-body text-ink-muted">
           {current.body}
         </p>
         <div className="flex justify-end gap-3">
           {current.cancelLabel && (
-            <Button variant="secondary" onClick={() => resolveDialog(false)}>
+            <Button ref={focusCancel ? initialRef : undefined} variant="secondary" onClick={() => resolveDialog(false)}>
               {current.cancelLabel}
             </Button>
           )}
-          <Button variant={danger ? 'danger' : 'primary'} autoFocus onClick={() => resolveDialog(true)}>
+          <Button
+            ref={focusCancel ? undefined : initialRef}
+            variant={danger ? 'danger' : 'primary'}
+            onClick={() => resolveDialog(true)}
+          >
             {current.confirmLabel}
           </Button>
         </div>

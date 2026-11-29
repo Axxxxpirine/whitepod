@@ -19,4 +19,5 @@ export { Slot, type SlotState } from './Slot';
 export { Tooltip } from './Tooltip';
 export { Toast } from './Toast';
 export { DialogHost } from './Dialog';
+export { trapTabFocus, useSwallowGameKeys } from './useSwallowGameKeys';
 export { requestDialog, useDialogStore } from './dialogStore';

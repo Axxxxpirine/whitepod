@@ -6,7 +6,8 @@ import { isWorldStorageEvent } from '@/game/persistence/sessionSlots';
 import { describeSession, gameModeLabel, summarizeEngine } from '@/game/ui/sessionPresentation';
 import { useGameStore } from '@/store/useGameStore';
 import { cn } from '@/lib/utils';
-import { Button, Divider, Kicker, Panel, TextInput, Title } from '@/components/ui';
+import { Button, Divider, Kicker, Panel, TextInput, Title, useSwallowGameKeys } from '@/components/ui';
+import { DESIGN_TOKENS } from '@/design/tokens';
 
 interface MenuItemProps {
   readonly title: string;
@@ -81,18 +82,17 @@ export function StartScreen() {
   };
 
   // Modal: game shortcuts (tools, camera) must not fire under the menu.
-  // Escape backs out of the confirmation, then out of the menu when in play.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      e.stopPropagation();
+  // Escape backs out of the confirmation, then out of the menu when in play
+  // (a dialog opened over the menu takes the Escape for itself).
+  useSwallowGameKeys(true, {
+    layer: DESIGN_TOKENS.layer.screen,
+    onKey: (e) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
       if (pendingMode) cancelNewGame();
       else if (sessionStarted) resumeSession();
-    };
-    window.addEventListener('keydown', onKey, { capture: true });
-    return () => window.removeEventListener('keydown', onKey, { capture: true });
-  }, [pendingMode, sessionStarted, resumeSession, cancelNewGame]);
+    },
+  });
 
   return (
     <div
