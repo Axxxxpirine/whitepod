@@ -158,7 +158,7 @@ describe('GameHUD', () => {
     expect(screen.getByRole('button', { name: 'Supprimer le bâtiment' })).toBeInTheDocument();
   });
 
-  it('renders processor recipes as cards in the selected building panel and widens the panel', () => {
+  it('renders processor recipes as cards in the selected building inspector', () => {
     const engine = makeEngine();
     const buildingId = engine.placeBuilding(CONVERTER_BUILDING_TYPE_ID, { x: 8, y: 8 })!;
     useGameStore.setState({
@@ -175,9 +175,9 @@ describe('GameHUD', () => {
     expect(screen.queryByText(/\(\d+s\)/)).not.toBeInTheDocument();
 
     const heading = screen.getByRole('heading', { name: 'Convertisseur' });
-    const panel = heading.parentElement?.parentElement;
+    const panel = heading.closest('[data-variant="floating"]');
     expect(panel).not.toBeNull();
-    expect(panel).toHaveClass('w-[280px]');
+    expect(panel).toHaveClass('w-inspector');
   });
 
   it('renders the selected resource tooltip when a deposit is selected', () => {

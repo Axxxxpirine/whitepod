@@ -127,7 +127,7 @@ describe('fuel cell', () => {
     const { unmount } = render(
       <BuildingStatsPanel building={engine.getBuildings().get(cell)!} engine={engine} worldTick={0} energyVersion={0} />,
     );
-    expect(screen.getByText('À court')).toHaveClass('text-accent-warm');
+    expect(screen.getByText('À court')).toHaveAttribute('data-tone', 'amber');
     unmount();
 
     const fed = fuelCellWorld();

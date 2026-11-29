@@ -19,11 +19,9 @@ describe('BuildingStatsPanel', () => {
     const buildingId = engine.placeBuilding('converter_basic', { x: 6, y: 6 })!;
     const building = engine.getBuildings().get(buildingId)!;
 
-    const { container } = render(
-      <BuildingStatsPanel building={building} engine={engine} worldTick={0} energyVersion={0} />,
-    );
+    render(<BuildingStatsPanel building={building} engine={engine} worldTick={0} energyVersion={0} />);
 
-    expect(container.querySelector('.grid.grid-cols-3.gap-1')).not.toBeNull();
+    expect(screen.getByRole('group', { name: 'Recettes' })).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(5);
     expect(screen.getByRole('button', { name: 'Recette Oxyde de fer' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Recette Carbone' })).toBeInTheDocument();
@@ -106,5 +104,35 @@ describe('BuildingStatsPanel', () => {
     expect(silica).toHaveTextContent('Débloqué par : Alliages légers');
     fireEvent.click(silica);
     expect(engine.getProcessorState(buildingId!)?.recipeId).toBeNull();
+  });
+
+  it('shows the inactive processor with its rows and an idle status', () => {
+    const engine = makeEngine();
+    const buildingId = engine.placeBuilding('converter_basic', { x: 14, y: 14 })!;
+    const building = engine.getBuildings().get(buildingId)!;
+
+    render(<BuildingStatsPanel building={building} engine={engine} worldTick={0} energyVersion={0} />);
+
+    expect(screen.getByText('Entrée')).toBeInTheDocument();
+    expect(screen.getByText('Sortie')).toBeInTheDocument();
+    expect(screen.getByText('Énergie')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Recette active/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the active recipe as inputs to output with its rate, and the cycle progress', () => {
+    const engine = makeEngine();
+    const buildingId = engine.placeBuilding('converter_basic', { x: 16, y: 16 })!;
+    engine.setProcessorRecipe(buildingId, 'iron_oxide');
+    engine.getProcessorState(buildingId)!.cycleProgress = 1;
+    const building = engine.getBuildings().get(buildingId)!;
+
+    render(<BuildingStatsPanel building={building} engine={engine} worldTick={0} energyVersion={0} />);
+
+    const row = screen.getByRole('group', { name: /Recette active/ });
+    expect(row).toHaveTextContent('/min');
+    expect(row.querySelectorAll('img').length).toBeGreaterThanOrEqual(2);
+    const bar = screen.getByRole('progressbar', { name: 'Cycle' });
+    expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
   });
 });

@@ -4,6 +4,7 @@ import {
   CONVERTER_BUILDING_TYPE_ID,
   EXTRACTOR_MK2_BUILDING_TYPE_ID,
   FUEL_CELL_BUILDING_TYPE_ID,
+  isBeltTypeId,
   MERGER_BASIC_BUILDING_TYPE_ID,
   SPLITTER_BASIC_BUILDING_TYPE_ID,
   SYNTHESIZER_BUILDING_TYPE_ID,
@@ -47,10 +48,7 @@ const LUCIDE_FALLBACKS: ReadonlyMap<string, LucideIcon> = new Map([
  */
 export function getToolbarIcon(entry: ToolbarEntry): ToolbarIcon {
   if (entry.kind === 'building') {
-    const src = BUILDING_SPRITE_PATHS.get(entry.typeId);
-    if (src) return { kind: 'sprite', src: `/${src}` };
-    const Icon = LUCIDE_FALLBACKS.get(entry.typeId);
-    if (Icon) return { kind: 'lucide', Icon };
+    return getBuildingIcon(entry.typeId);
   } else {
     const Icon = LUCIDE_FALLBACKS.get(entry.tool);
     if (Icon) return { kind: 'lucide', Icon };
@@ -75,4 +73,12 @@ export function getVariantMark(tool: SelectedTool): LucideIcon | null {
   if (tool.kind === 'building') return VARIANT_MARKS.get(tool.buildingType) ?? null;
   if (tool.kind === 'belt') return tool.tier === 'fast' ? ChevronsUp : null;
   return null;
+}
+
+/** Art of a placed building (any type, belt pieces included): its sprite, else a lucide fallback. */
+export function getBuildingIcon(typeId: string): ToolbarIcon {
+  const src = BUILDING_SPRITE_PATHS.get(typeId);
+  if (src) return { kind: 'sprite', src: `/${src}` };
+  const Icon = LUCIDE_FALLBACKS.get(isBeltTypeId(typeId) ? 'belt' : typeId);
+  return { kind: 'lucide', Icon: Icon ?? MoveRight };
 }

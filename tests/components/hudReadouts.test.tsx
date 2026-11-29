@@ -110,6 +110,9 @@ describe('HUD readouts', () => {
 
     expect(screen.getByRole('heading', { name: 'Convoyeur' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Supprimer le convoyeur' })).toBeInTheDocument();
+    expect(screen.getByText('Transport')).toBeInTheDocument();
+    expect(document.querySelector('[data-variant="floating"]')).not.toBeNull();
+    expect(document.querySelector('[data-arrow="top"]')).not.toBeNull();
   });
 
   it('writes a deposit amount in the singular and says when it is exhausted', () => {
