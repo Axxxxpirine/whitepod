@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUILDING_SPRITE_PATHS, RESOURCE_SPRITE_PATHS, TERRAIN_DECAL_SPECS } from '@/game/ui/spritePaths';
+import { BUILDING_SPRITE_PATHS, RESOURCE_SPRITE_PATHS } from '@/game/ui/spritePaths';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
@@ -140,7 +140,7 @@ describe('RTS sprites', () => {
 
 describe('active overhead assets', () => {
   const buildings = [...new Set(BUILDING_SPRITE_PATHS.values())];
-  const looseArt = [...RESOURCE_SPRITE_PATHS.values(), ...Object.values(TERRAIN_DECAL_SPECS).map((spec) => spec.path)];
+  const looseArt = [...RESOURCE_SPRITE_PATHS.values()];
 
   it.each([...buildings, ...looseArt])('%s loads as a square transparent sprite', (path) => {
     const image = readRgbaPng(join(process.cwd(), 'public', path));

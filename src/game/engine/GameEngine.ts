@@ -1,3 +1,4 @@
+import { generateLunarRelief } from '../data/lunarRelief';
 import { TileGrid } from '../data/TileGrid';
 import { BuildingRegistry } from '../data/BuildingRegistry';
 import {
@@ -552,6 +553,7 @@ export class GameEngine {
 
   placeTile(x: number, y: number, type: TileType): boolean {
     if (!isInBounds(x, y)) return false;
+    if (type === TileTypeConst.Rock && (this.getBuildingAt(x, y) || this.grid.getResourceAmount(x, y) > 0)) return false;
     this.grid.setType(x, y, type);
     return true;
   }
@@ -1357,7 +1359,7 @@ export class GameEngine {
   placeResource(x: number, y: number, resource: ResourceTypeT): boolean {
     if (!isInBounds(x, y)) return false;
     const tile = this.grid.getType(x, y);
-    if (tile === TileTypeConst.Water || tile === TileTypeConst.Empty) return false;
+    if (tile !== TileTypeConst.Ground) return false;
     this.grid.setResource(x, y, resource);
     this.emitAction('place_resource', { x, y, resource });
     return true;
@@ -1579,6 +1581,11 @@ export class GameEngine {
     if (this.gameMode === GameModes.Campaign) {
       this.setupCampaignStart();
     }
+    const hubId = this.getHubId();
+    const hub = hubId === null ? undefined : this.buildings.getAll().get(hubId);
+    const hubSize = getBuildingType(HUB_BUILDING_TYPE_ID)!.footprint;
+    const center = hub && { x: hub.origin.x + Math.floor(hubSize.w / 2), y: hub.origin.y + Math.floor(hubSize.h / 2) };
+    generateLunarRelief(this.grid, seed, (index) => this.buildings.occupantIdAt(index) !== 0, center);
     this.notify('world');
     this.emitAction('generate_map', { seed });
   }

@@ -114,13 +114,13 @@ The approved HUD includes:
 
 ## World asset direction — overhead lunar industry
 
-**Camera language:** Straight overhead. The catalog determines the machine footprint and the position and orientation of each belt socket. Building sprites turn with their ports in quarter turns. Resource silhouettes read at belt, deposit and inventory sizes. Terrain decals have transparent edges and use the same scale on both axes.
+**Camera language:** Straight overhead. The catalog determines the machine footprint and the position and orientation of each belt socket. Building sprites turn with their ports in quarter turns. Resource silhouettes read at belt, deposit and inventory sizes. Dust extends across the plain. Basalt uses a continuous fracture pattern, with a lip only on the exposed edges of impassable rock cells.
 
 **Asset generation:** building, resource, and terrain decal bitmaps may be generated through Codex image generation / ChatGPT Image 2. Use flat chroma-key backgrounds for source images, remove the key to RGBA PNG locally, and keep source sheets under `public/sprites/rts/sources/` when they document the pipeline.
 
 **Material language:** matte graphite metal, ceramic technical panels, smoked glass, ivory markings, cold cyan data strips, and rare amber extraction or warning details. Never bake cast shadows into generated assets; shadows belong in Pixi so every sprite shares the same deterministic world lighting.
 
-**Sprite contract:** generated building sprites live under `public/sprites/rts/buildings/`, resource sprites under `public/sprites/rts/resources/`, and terrain decals under `public/sprites/rts/terrain/`. The TypeScript sprite manifest is the source of truth for path, footprint, anchor, display height, and generated/procedural status.
+**Sprite contract:** generated building sprites live under `public/sprites/rts/buildings/`, resource sprites under `public/sprites/rts/resources/`, and the two lunar surface textures under `public/sprites/terrain/`. The TypeScript sprite manifest is the source of truth for path, footprint, anchor, display height, and generated/procedural status.
 
 **Implementation constraint:** the building catalog remains the source of truth for gameplay footprint and ports. The sprite fills its catalog footprint. Inputs have cyan guides and outputs have ivory guides.
 
@@ -142,6 +142,7 @@ The approved HUD includes:
 | 2026-11-23 | Dev tools stay visible in every mode | Time slider, ×20 speed, scenario generator, console and bots remain available to all players, campaign included. Decided by Joey when asked (the alternatives were a settings toggle, hiding them in campaign, or dev builds only). |
 | 2026-11-28 | Use overhead art for extractors and converters | Joey approved the ivory drill collar and the ceramic vessel with a side radiator. Belt openings meet the middle of each connected face and turn with the machine. |
 | 2026-11-28 | Extend overhead art across the playfield | Joey requested the full visual set in the approved machine style. Distinct silhouettes identify buildings and materials, with belt ports aligned to the gameplay grid. |
+| 2026-11-29 | Tie basalt ridges to impassable rock cells | Joey approved a clear starting plain, flat collection sites and occasional detours. Rock faces end inside the blocked footprint. The build preview marks obstructing tiles. |
 
 ---
 

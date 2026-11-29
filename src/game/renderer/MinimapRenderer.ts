@@ -11,7 +11,7 @@ import { PIXI } from '@/design/tokens';
 import type { GameEngine } from '../engine/GameEngine';
 import { GRID_WIDTH, GRID_HEIGHT, WATCHTOWER_REVEAL_RADIUS } from '../constants';
 import { WATCHTOWER_BUILDING_TYPE_ID, getBuildingType } from '../data/buildingCatalog';
-import { ResourceType, type SelectedTool, type TileCoord } from '../types';
+import { TileType, ResourceType, type SelectedTool, type TileCoord } from '../types';
 import {
   MINIMAP_MARGIN,
   MINIMAP_WIDTH,
@@ -42,6 +42,7 @@ function rgba(hex: number): number {
 
 const COLOR_HIDDEN = rgba(PIXI.bg);
 const COLOR_REVEALED = rgba(PIXI.gridTile);
+const COLOR_ROCK = rgba(PIXI.inkMuted);
 const COLOR_RESOURCE = rgba(PIXI.accent);
 const COLOR_BUILDING = rgba(PIXI.accentWarm);
 
@@ -193,7 +194,7 @@ export class MinimapRenderer {
         } else if (grid.resourceType[idx] !== ResourceType.None && grid.resourceAmount[idx] > 0) {
           pixels[idx] = COLOR_RESOURCE;
         } else {
-          pixels[idx] = COLOR_REVEALED;
+          pixels[idx] = grid.tileType[idx] === TileType.Rock ? COLOR_ROCK : COLOR_REVEALED;
         }
       }
     }

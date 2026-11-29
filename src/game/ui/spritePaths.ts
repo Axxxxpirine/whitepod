@@ -77,13 +77,6 @@ export const RESOURCE_SPRITE_PATHS: ReadonlyMap<ResourceTypeValue, string> = new
   Array.from(RESOURCE_SPRITE_SPECS, ([type, spec]) => [type, spec.path]),
 );
 
-export const TERRAIN_DECAL_SPECS = {
-  crater: terrainSpec('crater'),
-  regolithScatter: terrainSpec('regolith_scatter'),
-  rockSeam: terrainSpec('rock_seam'),
-  depositOverlay: terrainSpec('deposit_overlay'),
-} as const;
-
 export function getBuildingSpriteSpec(typeId: BuildingTypeId): SpriteAssetSpec | null {
   return BUILDING_SPRITE_SPECS.get(typeId) ?? null;
 }
@@ -101,16 +94,6 @@ function resourceSpec(name: string): SpriteAssetSpec {
     path: `sprites/rts/resources/top-down/${name}.png`,
     footprint: { w: 1, h: 1 },
     displayHeightTiles: 1,
-    anchor: 'center',
-    kind: 'generated',
-  };
-}
-
-function terrainSpec(name: string): SpriteAssetSpec {
-  return {
-    path: `sprites/rts/terrain/top-down/${name}.png`,
-    footprint: { w: 2, h: 2 },
-    displayHeightTiles: 2,
     anchor: 'center',
     kind: 'generated',
   };

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Application } from 'pixi.js';
 import { DEFAULT_MAP_SEED, TILE_SIZE } from '@/game/constants';
 import { GameEngine } from '@/game/engine/GameEngine';
+import { loadTerrainMaterials } from '@/game/renderer/terrainMaterials';
 import { GridRenderer } from '@/game/renderer/GridRenderer';
 import { ResourceRenderer } from '@/game/renderer/ResourceRenderer';
 import { TerrainDecalRenderer } from '@/game/renderer/TerrainDecalRenderer';
@@ -28,7 +29,7 @@ import { OfflineSession } from '@/game/idle/OfflineSession';
 import { PIXI } from '@/design/tokens';
 import { createDebouncedTask, type DebouncedTask } from '@/lib/debouncedTask';
 import { useGameStore } from '@/store/useGameStore';
-import { loadBuildingTextures, loadResourceTextures, loadTerrainDecalTextures } from '@/game/renderer/TileSprite';
+import { loadBuildingTextures, loadResourceTextures } from '@/game/renderer/TileSprite';
 import { ResourceType, type SelectedTool } from '@/game/types';
 import { getBuildingType } from '@/game/data/buildingCatalog';
 import { finalizePendingScenarioInstall } from '@/game/scenarios/applyScenario';
@@ -163,7 +164,7 @@ export function GameCanvas() {
       container.appendChild(app.canvas);
 
       await loadResourceTextures();
-      await loadTerrainDecalTextures();
+      await loadTerrainMaterials();
       await loadBuildingTextures();
 
       // Cleanup owns the initialized Pixi app while texture loading is in flight.
@@ -584,7 +585,8 @@ export function GameCanvas() {
           }
         }
 
-        gridRenderer!.render();
+        const tool = useGameStore.getState().selectedTool.kind;
+        gridRenderer!.render(tool === 'building' || tool === 'belt');
         terrainDecalRenderer!.render();
         resourceRenderer!.render();
         buildingRenderer!.render();

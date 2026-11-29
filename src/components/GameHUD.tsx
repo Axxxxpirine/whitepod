@@ -373,7 +373,7 @@ export function GameHUD() {
 
                 <div className="space-y-1">
                   <div className="label text-ink-muted">Générateur de scénarios</div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     {scenarioGenerators.map((scenario) => (
                       <button
                         key={scenario.id}

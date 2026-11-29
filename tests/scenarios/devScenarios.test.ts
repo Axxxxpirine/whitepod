@@ -53,6 +53,11 @@ describe('dev scenario api', () => {
         label: 'Tout construire',
         description: 'Complete pipeline: all 4 converters + all 5 synthesizers. All 12 resource types produced.',
       },
+      {
+        id: 'lunar-valley',
+        label: 'Vallée basaltique',
+        description: 'Une ligne de régolithe contourne une crête de basalte. Construisez sur les replats.',
+      },
     ]);
   });
 
