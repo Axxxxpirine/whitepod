@@ -57,7 +57,7 @@ export const DESIGN_TOKENS = {
   radius: { none: 0, sm: 2, md: 4, pill: 9999 },
   spacing: [2, 4, 8, 12, 16, 24, 32, 48, 64] as const,
   motion: {
-    durations: { hover: 80, tab: 100, popover: 120, panel: 180 },
+    durations: { hover: 80, tab: 100, popover: 120, panel: 160 },
     easing: {
       out: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       in: 'cubic-bezier(0.6, 0.0, 0.8, 0.2)',

@@ -51,7 +51,7 @@
   --duration-hover:   80ms;
   --duration-tab:     100ms;
   --duration-popover: 120ms;
-  --duration-panel:   180ms;
+  --duration-panel:   160ms;
   /* Every `transition-*` utility without its own duration is a hover (DESIGN.md "Motion"). */
   --default-transition-duration: var(--duration-hover);
   --default-transition-timing-function: var(--ease-out);
