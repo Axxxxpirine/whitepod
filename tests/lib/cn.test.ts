@@ -24,4 +24,9 @@ describe('cn with design tokens', () => {
     expect(cn('text-glow', 'text-ink')).toBe('text-glow text-ink');
     expect(cn('animate-light-blink', 'animate-spin')).toBe('animate-spin');
   });
+
+  it('treats panel width tokens as widths', () => {
+    expect(cn('w-status-panel', 'w-goal')).toBe('w-goal');
+    expect(cn('w-status-panel', 'p-4')).toBe('w-status-panel p-4');
+  });
 });

@@ -94,6 +94,6 @@ describe('lunar night', () => {
 
     render(<GameHUD />);
 
-    expect(screen.getByText('Nuit dans 12 s · 4 kW sans réserve')).toHaveClass('text-accent-warm');
+    expect(screen.getByText('Nuit dans 12 s · 4 kW sans réserve')).toHaveClass('text-amber');
   });
 });

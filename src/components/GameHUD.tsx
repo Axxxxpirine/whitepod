@@ -1,63 +1,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CLOCK_HOURS_PER_CYCLE } from '@/game/constants';
-import { Settings, Shuffle, Zap } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { getBuildingType, resourceTypeLabel } from '@/game/data/buildingCatalog';
-import { applyScenarioGeneratorToLiveSession } from '@/game/scenarios/applyScenario';
-import { listScenarioGenerators } from '@/game/scenarios/generatorCatalog';
-import type { ScenarioGeneratorListEntry } from '@/game/scenarios/types';
-import { nightWarning } from '@/game/ui/nightPresentation';
-import { energyInClockHours, formatDuration, formatEnergy, formatPower, formatRate } from '@/game/ui/numberPresentation';
-import { confirmWorldReplacement } from '@/game/ui/sessionPresentation';
+import { formatDuration } from '@/game/ui/numberPresentation';
 import { RESOURCE_ENTRIES } from '@/game/ui/resourcePresentation';
 import { useGameStore } from '@/store/useGameStore';
-import { cn } from '@/lib/utils';
 import { BotControlsPanel } from './hud/bot/BotControlsPanel';
 import { SelectedBuildingPanel } from './hud/SelectedBuildingPanel';
 import { SelectedResourceTooltip } from './hud/SelectedResourceTooltip';
 import { BuildingPicker } from './hud/BuildingPicker';
 import { NextGoalPanel } from './hud/NextGoalPanel';
+import { StatusPanel } from './hud/StatusPanel';
 import { ToolModeIndicator } from './hud/ToolModeIndicator';
-import { Chip, HoverTooltip, Icon, Panel, PanelHeading } from './ui';
+import { Chip, Icon, Panel, PanelHeading } from './ui';
 
 /** A shorter absence is not worth a summary (switching tabs for a moment). */
 const IDLE_SUMMARY_MIN_SECONDS = 60;
 
 export function GameHUD() {
   const engine = useGameStore((s) => s.engine);
-  const confirmingRef = useRef(false);
   const selectedTool = useGameStore((s) => s.selectedTool);
-  const simulationTime = useGameStore((s) => s.simulationTime);
-  const simulationSpeed = useGameStore((s) => s.simulationSpeed);
   const musicVolume = useGameStore((s) => s.musicVolume);
   const sfxVolume = useGameStore((s) => s.sfxVolume);
   const pendingEnergyLinkSource = useGameStore((s) => s.pendingEnergyLinkSource);
-  const energyVersion = useGameStore((s) => s.engine?.energyNetwork.version ?? 0);
   const linkSolarOnPlacement = useGameStore((s) => s.linkSolarOnPlacement);
   const idleSummary = useGameStore((s) => s.idleSummary);
-  const setSimulationTime = useGameStore((s) => s.setSimulationTime);
-  const setSimulationSpeed = useGameStore((s) => s.setSimulationSpeed);
   const setMusicVolume = useGameStore((s) => s.setMusicVolume);
   const setSfxVolume = useGameStore((s) => s.setSfxVolume);
   const openStartScreen = useGameStore((s) => s.openStartScreen);
   const setLinkSolarOnPlacement = useGameStore((s) => s.setLinkSolarOnPlacement);
   const setIdleSummary = useGameStore((s) => s.setIdleSummary);
 
-  const [worldTick, setWorldTick] = useState(0);
-  useEffect(() => {
-    if (!engine) return;
-    return engine.subscribe((kind) => {
-      if (kind === 'world') setWorldTick((t) => t + 1);
-    });
-  }, [engine]);
-
   const [consoleOpen, setConsoleOpen] = useState(false);
-  const [debugOpen, setDebugOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState('');
   const [history, setHistory] = useState<{ text: string; type: 'input' | 'output' | 'error' }[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const scenarioGenerators = useMemo(() => listScenarioGenerators(), []);
 
   useEffect(() => {
     if (!idleSummary || idleSummary.appliedSeconds < IDLE_SUMMARY_MIN_SECONDS) return;
@@ -75,47 +53,6 @@ export function GameHUD() {
     if (!source) return null;
     return getBuildingType(source.typeId)?.name ?? null;
   }, [engine, pendingEnergyLinkSource]);
-  const globalEnergy = useMemo(() => {
-    void energyVersion;
-    void worldTick;
-    void simulationTime;
-    return engine ? engine.getEnergyGlobalStats() : null;
-  }, [engine, energyVersion, worldTick, simulationTime]);
-  const energyStorage = useMemo(() => {
-    void energyVersion;
-    void worldTick;
-    void simulationTime;
-    return engine ? engine.getEnergyStorageTotals() : null;
-  }, [engine, energyVersion, worldTick, simulationTime]);
-  // A network that cannot carry its demand serves nothing: production minus
-  // what is served would then read as a green surplus while every machine is
-  // stopped. Short of power overall, the headline is what is missing.
-  const energyHeadline = !globalEnergy
-    ? 0
-    : globalEnergy.unservedLoad > 0 && globalEnergy.demandBalance < 0
-      ? globalEnergy.demandBalance
-      : globalEnergy.surplusPower;
-  const simulationClockLabel = useMemo(() => formatSimulationTime(simulationTime), [simulationTime]);
-  const nightAlert = useMemo(() => {
-    void simulationTime;
-    void worldTick;
-    return engine ? nightWarning(engine.getNightOutlook()) : null;
-  }, [engine, simulationTime, worldTick]);
-  const isDaylight = simulationTime >= 0.25 && simulationTime < 0.75;
-  const simulationHour = Math.floor((((simulationTime % 1) + 1) % 1) * CLOCK_HOURS_PER_CYCLE);
-  const simulationPhase =
-    simulationHour < 6 ? 'Nuit' : simulationHour < 12 ? 'Matin' : simulationHour < 18 ? 'Jour' : 'Soir';
-
-  const resourceCounts = useMemo(() => {
-    void worldTick;
-    return engine?.getResourceCounts() ?? null;
-  }, [engine, worldTick]);
-
-  const resourceRates = useMemo(() => {
-    void worldTick;
-    void energyVersion;
-    return engine?.getResourceRates() ?? null;
-  }, [engine, worldTick, energyVersion]);
   const idleSummaryText = useMemo(() => {
     if (!idleSummary || idleSummary.appliedSeconds < IDLE_SUMMARY_MIN_SECONDS) return null;
     const durationLabel = formatDuration(idleSummary.appliedSeconds);
@@ -176,29 +113,6 @@ export function GameHUD() {
 
 
 
-  const applySimulationTime = useCallback(
-    (value: number) => {
-      if (!engine) return;
-      engine.setSimulationTime(value);
-      setSimulationTime(engine.simulationTime);
-    },
-    [engine, setSimulationTime],
-  );
-
-  const applyScenarioGenerator = useCallback(
-    async (scenario: ScenarioGeneratorListEntry) => {
-      if (!engine || confirmingRef.current) return;
-      confirmingRef.current = true;
-      try {
-        if (!(await confirmWorldReplacement(engine, `ouvrir le scénario « ${scenario.label} » en bac à sable`))) return;
-        applyScenarioGeneratorToLiveSession(engine, scenario.id);
-      } finally {
-        confirmingRef.current = false;
-      }
-    },
-    [engine],
-  );
-
   return (
     <div className="pointer-events-none fixed inset-0 z-50 select-none">
       {idleSummaryText && (
@@ -216,190 +130,7 @@ export function GameHUD() {
         </div>
       )}
 
-      {engine && (
-        <div className="pointer-events-auto absolute top-3 left-3">
-          <Panel className="min-w-[180px] max-w-[380px] px-3 py-2 text-sm text-ink">
-            {resourceCounts && (
-              <>
-                <div className="label mb-1 text-ink-muted">Ressources</div>
-                <div className="grid grid-cols-3 gap-x-3 gap-y-1">
-                  {RESOURCE_ENTRIES.filter(
-                    (r) => resourceCounts[r.key] > 0 || (resourceRates?.[r.key] ?? 0) !== 0,
-                  ).map((r) => {
-                    const rate = resourceRates?.[r.key] ?? 0;
-                    const rateSign = rate > 0 ? '+' : '';
-                    return (
-                      <HoverTooltip key={r.key} content={resourceTypeLabel(r.type)}>
-                        <div className="flex items-center gap-1">
-                          <img src={r.sprite} className="h-4 w-4 object-contain" alt={resourceTypeLabel(r.type)} />
-                          <span className="font-bold tabular-nums">{resourceCounts[r.key]}</span>
-                          <span className={`text-xs tabular-nums ${rate < 0 ? 'text-accent-warm' : 'text-ink-muted'}`}>
-                            {rateSign}{formatRate(rate)}
-                          </span>
-                        </div>
-                      </HoverTooltip>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-
-            {resourceCounts && globalEnergy && <div className="my-2 border-t border-border" />}
-
-            {globalEnergy && (
-              <>
-                <div className="label mb-1 text-ink-muted">Énergie</div>
-                <div className="flex items-center gap-1">
-                  <span className="label text-ink-muted">{energyHeadline >= 0 ? 'Surplus' : 'Déficit'}</span>
-                  <div className="flex items-center gap-1">
-                    <Icon
-                      icon={Zap}
-                      size={13}
-                      className={energyHeadline >= 0 ? 'text-ok' : 'text-error'}
-                    />
-                    <span
-                      className={`font-bold tabular-nums ${energyHeadline >= 0 ? 'text-ok' : 'text-error'}`}
-                    >
-                      {energyHeadline >= 0 ? '+' : ''}
-                      {formatPower(energyHeadline)}
-                    </span>
-                  </div>
-                </div>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-ink-muted">
-                  <span>Prod. {formatPower(globalEnergy.production)}</span>
-                  <span>Utilisée {formatPower(globalEnergy.servedConsumption)}</span>
-                  <span>Demande {formatPower(globalEnergy.demandedConsumption)}</span>
-                </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-ink-muted">
-                  {globalEnergy.unservedLoad > 0 && (
-                    <span className="text-accent-warm">
-                      Non servie {formatPower(globalEnergy.unservedLoad)}
-                    </span>
-                  )}
-                  {energyStorage && energyStorage.capacity > 0 && (
-                    <span>
-                      Réserve {energyInClockHours(energyStorage.stored)} / {formatEnergy(energyStorage.capacity)}
-                    </span>
-                  )}
-                </div>
-              </>
-            )}
-
-            <div className="mt-2 border-t border-border pt-1 text-xs text-ink-muted">
-              <span className="tabular-nums">{simulationClockLabel}</span> ({isDaylight ? 'Jour' : 'Nuit'})
-              {nightAlert && (
-                <span role="status" className={cn('ml-2 tabular-nums', nightAlert.short ? 'text-accent-warm' : 'text-ink-muted')}>
-                  {nightAlert.text}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() =>
-                  setDebugOpen((value) => {
-                    if (value) {
-                      engine?.emitSfx({ type: 'ui_back', context: 'debug_close' });
-                    }
-                    return !value;
-                  })
-                }
-                aria-expanded={debugOpen}
-                aria-label="Outils de simulation"
-                title="Outils de simulation"
-                className="ml-2 cursor-pointer rounded-sm bg-surface-2 px-1 py-0.5 text-[11px] text-ink-muted transition-colors hover:bg-border"
-              >
-                {debugOpen ? '▲' : '▼'}
-              </button>
-            </div>
-
-            {debugOpen && (
-              <div className="mt-2 space-y-2 border-t border-border pt-2">
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-sm bg-surface-2 px-2 py-1">
-                    <div className="label text-ink-muted">Phase</div>
-                    <div className="font-medium text-ink">{simulationPhase}</div>
-                  </div>
-                  <div className="rounded-sm bg-surface-2 px-2 py-1">
-                    <div className="label text-ink-muted">Consommateurs</div>
-                    <div className="font-medium tabular-nums text-ink">
-                      {globalEnergy?.onlineConsumers ?? 0} en marche / {globalEnergy?.offlineConsumers ?? 0} à l'arrêt
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="label text-ink-muted">Temps (0h-24h)</div>
-                  <input
-                    aria-label="Heure de la simulation"
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.001}
-                    value={simulationTime}
-                    onChange={(e) => applySimulationTime(Number(e.target.value))}
-                    className="w-full accent-accent"
-                  />
-                  <div className="flex items-center justify-between gap-1">
-                    {[
-                      { label: 'Nuit', value: 0 },
-                      { label: 'Aube', value: 0.25 },
-                      { label: 'Midi', value: 0.5 },
-                      { label: 'Crépuscule', value: 0.75 },
-                    ].map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => applySimulationTime(preset.value)}
-                        className="cursor-pointer rounded-sm bg-surface-2 px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-border hover:text-ink"
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="label text-ink-muted">Vitesse simulation</div>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {[0, 0.25, 1, 4, 20].map((speed) => (
-                      <button
-                        key={speed}
-                        type="button"
-                        onClick={() => setSimulationSpeed(speed)}
-                        aria-pressed={simulationSpeed === speed}
-                        className={
-                          simulationSpeed === speed
-                            ? 'cursor-pointer rounded-sm bg-accent px-2 py-1 text-xs font-semibold tabular-nums text-bg'
-                            : 'cursor-pointer rounded-sm bg-surface-2 px-2 py-1 text-xs tabular-nums text-ink-muted transition-colors hover:bg-border hover:text-ink'
-                        }
-                      >
-                        {speed === 0 ? 'Pause' : `${speed}x`}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="label text-ink-muted">Générateur de scénarios</div>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {scenarioGenerators.map((scenario) => (
-                      <button
-                        key={scenario.id}
-                        type="button"
-                        onClick={() => applyScenarioGenerator(scenario)}
-                        className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-sm bg-surface-2 px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-border hover:text-ink active:bg-accent active:text-bg"
-                      >
-                        <Shuffle size={9} strokeWidth={1.5} className="shrink-0" />
-                        <span>{scenario.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-              </div>
-            )}
-          </Panel>
-        </div>
-      )}
+      <StatusPanel />
 
       <NextGoalPanel />
       <SelectedBuildingPanel />
@@ -610,14 +341,4 @@ function HoverCoordinates() {
       {hoverTile.x}, {hoverTile.y}
     </div>
   );
-}
-
-function formatSimulationTime(simulationTime: number): string {
-  const wrapped = ((simulationTime % 1) + 1) % 1;
-  const totalMinutes = Math.floor(wrapped * CLOCK_HOURS_PER_CYCLE * 60);
-  const hours = Math.floor(totalMinutes / 60)
-    .toString()
-    .padStart(2, '0');
-  const minutes = (totalMinutes % 60).toString().padStart(2, '0');
-  return `${hours}:${minutes}`;
 }

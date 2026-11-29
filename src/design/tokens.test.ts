@@ -55,6 +55,17 @@ describe('type scale', () => {
   });
 });
 
+describe('panel widths', () => {
+  it('every panel width in tokens.ts matches its --spacing-* variable', () => {
+    for (const [key, rem] of Object.entries(DESIGN_TOKENS.panelWidth)) {
+      const varName = `--spacing-${cssVarFor(key)}`;
+      const match = cssSource.match(new RegExp(`${varName}\\s*:\\s*([\\d.]+)rem`));
+      expect(match, `missing ${varName} in src/index.css`).not.toBeNull();
+      expect(Number(match![1]), `${varName} does not match ${rem}rem`).toBe(rem);
+    }
+  });
+});
+
 describe('ui scale', () => {
   it('ui scale bounds', () => {
     expect(DESIGN_TOKENS.uiScale.min).toBe(0.8);

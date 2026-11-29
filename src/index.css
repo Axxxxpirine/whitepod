@@ -52,6 +52,14 @@
   --z-screen: 60;
   --z-dialog: 70;
 
+  /* Panel widths (DESIGN_TOKENS.panelWidth): `--spacing-*` is what builds the w-* utilities. */
+  --spacing-status-panel: 23.75rem;
+  --spacing-goal:         22.75rem;
+  --spacing-inspector:    21.5rem;
+  --spacing-help:         18.75rem;
+  --spacing-dev:          18.75rem;
+  --spacing-tooltip:      21rem;
+
   --animate-light-breathe: light-breathe 2.4s ease-in-out infinite;
   --animate-light-blink: light-blink 0.9s steps(1, end) infinite;
 

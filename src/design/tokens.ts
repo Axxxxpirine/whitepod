@@ -64,6 +64,15 @@ export const DESIGN_TOKENS = {
   },
   // Stacking scale mirrored by --z-* in src/index.css. Legacy HUD/StartScreen values (z-10, z-[60]) adopt it in their tasks.
   layer: { hud: 10, screen: 60, dialog: 70 },
+  // rem, mirrored by --spacing-<name> in src/index.css (Tailwind builds w-<name> from the spacing namespace).
+  panelWidth: {
+    statusPanel: 23.75,
+    goal: 22.75,
+    inspector: 21.5,
+    help: 18.75,
+    dev: 18.75,
+    tooltip: 21,
+  },
   radius: { none: 0, sm: 2, md: 4, pill: 9999 },
   spacing: [2, 4, 8, 12, 16, 24, 32, 48, 64] as const,
   motion: {

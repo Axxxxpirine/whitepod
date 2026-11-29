@@ -1,6 +1,6 @@
 import { DAY_NIGHT_CYCLE_SECONDS } from '@/game/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { GameHUD } from '@/components/GameHUD';
 import { DialogHost } from '@/components/ui/Dialog';
 import { useGameStore } from '@/store/useGameStore';
@@ -19,6 +19,8 @@ function makeEngine() {
   engine.grid.revealAll();
   return engine;
 }
+
+const stat = (name: string) => within(screen.getByRole('group', { name }));
 
 function countUncoveredResources(engine: GameEngine): number {
   let total = 0;
@@ -463,11 +465,12 @@ describe('GameHUD', () => {
 
     expect(screen.getByText('Surplus')).toBeInTheDocument();
     expect(screen.getByText('+6 kW')).toBeInTheDocument();
-    expect(screen.getByText('Prod. 10 kW')).toBeInTheDocument();
-    expect(screen.getByText('Utilisée 4 kW')).toBeInTheDocument();
-    expect(screen.getByText('Demande 4 kW')).toBeInTheDocument();
-    expect(screen.queryByText('Non servie 0 kW')).not.toBeInTheDocument();
-    expect(screen.getByText('Réserve 41 / 240 kWh')).toBeInTheDocument();
+    expect(stat('Produite').getByText('10 kW')).toBeInTheDocument();
+    expect(stat('Utilisée').getByText('4 kW')).toBeInTheDocument();
+    expect(screen.queryByText('Non servie')).not.toBeInTheDocument();
+    // 41 of 240 kWh, read as a share of the capacity (the absolute figures sit in the tooltip).
+    expect(stat('Réserve').getByText('17 %')).toBeInTheDocument();
+    expect(screen.getByText('41 / 240 kWh')).toBeInTheDocument();
   });
 
   it('updates solar production and battery charge when only the simulation clock changes', () => {
@@ -478,17 +481,16 @@ describe('GameHUD', () => {
     engine.connectBuildings(solar, battery);
     useGameStore.setState({ engine, simulationTime: 0.25, selectedBuildingId: battery, selectedBuildingAnchor: { x: 120, y: 160 } });
     render(<GameHUD />);
-    expect(screen.getByText('Prod. 0 kW')).toBeInTheDocument();
+    expect(stat('Produite').getByText('0 kW')).toBeInTheDocument();
     act(() => {
       // Dawn to noon: a quarter of a cycle, frame by frame.
       for (let i = 0; i < (DAY_NIGHT_CYCLE_SECONDS / 4) * 60; i++) engine.update(1 / 60);
       useGameStore.getState().setSimulationTime(engine.simulationTime);
     });
-    expect(screen.getByText('Prod. 10 kW')).toBeInTheDocument();
-    // Global HUD line and selected battery panel use the same word for stored energy.
-    expect(screen.getByText('Réserve 46 / 240 kWh')).toBeInTheDocument();
-    expect(screen.getByText('Réserve')).toBeInTheDocument();
-    expect(screen.getByText('46 / 240 kWh')).toBeInTheDocument();
+    expect(stat('Produite').getByText('10 kW')).toBeInTheDocument();
+    // Global HUD readout and selected battery panel use the same word for stored energy.
+    expect(stat('Réserve').getByText('19 %')).toBeInTheDocument();
+    expect(screen.getAllByText('46 / 240 kWh').length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows deficit and unmet demand without ambiguous energy labels', () => {
@@ -513,10 +515,9 @@ describe('GameHUD', () => {
 
     expect(screen.getByText('Déficit')).toBeInTheDocument();
     expect(screen.getByText('-2 kW')).toBeInTheDocument();
-    expect(screen.getByText('Prod. 10 kW')).toBeInTheDocument();
-    expect(screen.getByText('Utilisée 12 kW')).toBeInTheDocument();
-    expect(screen.getByText('Demande 12 kW')).toBeInTheDocument();
-    expect(screen.queryByText('Non servie 0 kW')).not.toBeInTheDocument();
+    expect(stat('Produite').getByText('10 kW')).toBeInTheDocument();
+    expect(stat('Utilisée').getByText('12 kW')).toBeInTheDocument();
+    expect(screen.queryByText('Non servie')).not.toBeInTheDocument();
     expect(screen.queryByText('↑')).not.toBeInTheDocument();
     expect(screen.queryByText('↓')).not.toBeInTheDocument();
   });
@@ -536,8 +537,9 @@ describe('GameHUD', () => {
     // 10 kW for 12 kW of extractors and no battery: everything is stopped.
     expect(screen.getByText('Déficit')).toBeInTheDocument();
     expect(screen.getByText('-2 kW')).toBeInTheDocument();
-    expect(screen.getByText('Utilisée 0 kW')).toBeInTheDocument();
-    expect(screen.getByText('Non servie 12 kW')).toBeInTheDocument();
+    expect(stat('Utilisée').getByText('0 kW')).toBeInTheDocument();
+    expect(within(screen.getByTestId('unserved-load')).getByText('12 kW')).toBeInTheDocument();
+    expect(screen.getByText('Non servie')).toBeInTheDocument();
     expect(screen.queryByText('Surplus')).not.toBeInTheDocument();
   });
 
@@ -558,7 +560,6 @@ describe('GameHUD', () => {
     render(<GameHUD />);
 
     expect(screen.getByText('Surplus réseau')).toBeInTheDocument();
-    expect(screen.getByText('Demande 4 kW')).toBeInTheDocument();
     expect(screen.queryByText('Bilan réseau')).not.toBeInTheDocument();
   });
 

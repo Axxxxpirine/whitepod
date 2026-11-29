@@ -18,6 +18,7 @@ const twMerge = extendTailwindMerge({
         .filter((name) => name !== "grain")
         .map(kebab),
       animate: ["light-breathe", "light-blink"],
+      spacing: Object.keys(DESIGN_TOKENS.panelWidth).map(kebab),
     },
     classGroups: {
       z: [{ z: Object.keys(DESIGN_TOKENS.layer) }],
