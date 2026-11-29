@@ -68,9 +68,9 @@ export function InspectorPanel({
       >
         <div className="flex items-center gap-3">
           <Screen className="flex size-12 shrink-0 items-center justify-center">{art}</Screen>
-          <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
             <Kicker>{kicker}</Kicker>
-            <Title className="whitespace-nowrap">{title}</Title>
+            <Title className="text-balance hyphens-auto">{title}</Title>
           </div>
           {onDelete && (
             <Button

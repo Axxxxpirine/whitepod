@@ -14,7 +14,7 @@ const SIZE_CLASS = { title: 'text-title', tipTitle: 'text-tip-title' } as const;
  */
 export function Title({ as: Tag = 'h2', size = 'title', className, children, ...rest }: TitleProps) {
   return (
-    <Tag className={cn('font-mono font-normal uppercase tracking-[0.06em] text-ink', SIZE_CLASS[size], className)} {...rest}>
+    <Tag className={cn('font-mono font-normal uppercase tracking-[0.06em] text-ink break-words', SIZE_CLASS[size], className)} {...rest}>
       {children}
     </Tag>
   );

@@ -99,6 +99,12 @@ function allComponentFiles(): string[] {
 
 const source = (file: string) => readFileSync(join(ROOT, file), 'utf8');
 
+/** A `<Title>` whose classes keep it on one line: a long building name then runs out of its panel. */
+export function hasUnwrappableTitle(text: string): boolean {
+  return /<Title\b[^>]*className="[^"]*\b(?:whitespace-nowrap|text-nowrap|truncate)\b/.test(text);
+}
+
+
 describe('style guard', () => {
   const files = scannedFiles();
 
@@ -128,6 +134,10 @@ describe('style guard', () => {
 
   it('no component or primitive sets a raw z-index (layer utilities only)', () => {
     expect(allComponentFiles().filter((f) => hasRawZIndex(source(f)))).toEqual([]);
+  });
+
+  it('no panel title is forced onto one line (long names must wrap inside the panel)', () => {
+    expect(allComponentFiles().filter((f) => hasUnwrappableTitle(source(f)))).toEqual([]);
   });
 
   it('the legacy allowlist is empty (every file is migrated)', () => {
@@ -167,6 +177,12 @@ describe('guard matchers', () => {
   it('flags raw z-index classes but not the layer utilities', () => {
     for (const v of ['z-50', 'z-10', 'md:z-0', '-z-10', 'z-[60]', 'hover:z-[var(--x)]']) expect(hasRawZIndex(cls(v)), v).toBe(true);
     for (const v of ['z-hud', 'z-screen', 'z-dialog', 'size-10', 'gap-z']) expect(hasRawZIndex(cls(v)), v).toBe(false);
+  });
+
+  it('flags titles kept on one line but not wrapping ones', () => {
+    expect(hasUnwrappableTitle('<Title className="whitespace-nowrap">{t}</Title>')).toBe(true);
+    expect(hasUnwrappableTitle('<Title size="tipTitle" className="truncate">{t}</Title>')).toBe(true);
+    expect(hasUnwrappableTitle('<Title className="text-balance hyphens-auto">{t}</Title>')).toBe(false);
   });
 
   it('flags raw colours only inside class strings', () => {
