@@ -56,6 +56,10 @@ export const DESIGN_TOKENS = {
     // The sheath's lit edge: a notch above beltRailHighlight, so cables read on night regolith.
     cableHighlight: hex('#8D877A'),
     plugBody: hex('#4A473F'),
+    // Terrain: open water tiles (dry ground is still `color.gridTile`, ledger ruling R3).
+    water: hex('#123044'),
+    // The cold cyan of the sprites' data strips, as a tint (the Mk2 extractor reuses the extractor art in it).
+    materialLight: hex('#6EE7FF'),
     labelZoomMin: 0.75,
   },
   // Mirrored by --shadow-* / --grain-panel in src/index.css (tokens.test.ts enforces the sync).
@@ -111,7 +115,9 @@ type WorldColorKey =
   | 'beltFastTrim'
   | 'cableSheath'
   | 'cableHighlight'
-  | 'plugBody';
+  | 'plugBody'
+  | 'water'
+  | 'materialLight';
 
 export const PIXI_WORLD = {
   ...(Object.fromEntries(
@@ -124,6 +130,8 @@ export const PIXI_WORLD = {
         'cableSheath',
         'cableHighlight',
         'plugBody',
+        'water',
+        'materialLight',
       ] as const
     ).map((k) => [k, DESIGN_TOKENS.world[k].pixi]),
   ) as Record<WorldColorKey, number>),

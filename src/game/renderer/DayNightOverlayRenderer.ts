@@ -4,7 +4,8 @@ import { PIXI } from '@/design/tokens';
 
 const DAY_ALPHA = 0.0;
 const NIGHT_ALPHA = 0.32; // deeper night now that daylight boost is cool/subtle
-const NIGHT_COLOR = PIXI.bg; // full graphite — cool palette coherence
+// Night falls in the colour of the console's screens, so the map darkens towards the panels.
+const NIGHT_COLOR = PIXI.screen;
 const DAYLIGHT_BOOST_MAX_ALPHA = 0.06;
 const DAYLIGHT_BOOST_COLOR = PIXI.ink; // cool ivory instead of warm yellow
 

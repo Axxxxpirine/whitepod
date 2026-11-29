@@ -16,7 +16,6 @@ import {
 } from '../data/buildingCatalog';
 import type { BeltTier, BuildingId, BuildingTypeId, SelectedTool } from '../types';
 import type { GameEngine } from '../engine/GameEngine';
-import { PIXI } from '@/design/tokens';
 
 /**
  * Toolbar entries. Each entry is either a placeable building (kind: 'building',
@@ -31,16 +30,12 @@ export interface BuildingToolbarEntry {
   readonly label?: string;
   /** Single-character keyboard shortcut (lowercase). */
   readonly shortcut: string;
-  /** Tailwind bg color class for the active state. */
-  readonly activeClass: string;
   /**
    * Existing buildings to pulse-highlight when this entry is active. For a
    * single-type entry (extractor, storage, solar) it's just [typeId]; for
    * grouped entries (belt) it lists every family member.
    */
   readonly highlightFamily: readonly BuildingTypeId[];
-  /** Pulse color (hex), matches the visual accent of activeClass. */
-  readonly highlightColor: number;
   /**
    * Other buildings sharing this slot: selecting the entry again moves to the
    * next unlocked one, then back to selection (the digits 1–0 are all taken).
@@ -53,9 +48,7 @@ export interface VirtualToolbarEntry {
   readonly tool: Exclude<SelectedTool['kind'], 'select' | 'building'>;
   readonly label: string;
   readonly shortcut: string;
-  readonly activeClass: string;
   readonly highlightFamily: readonly BuildingTypeId[];
-  readonly highlightColor: number;
   /**
    * Opt-in override: when set, highlight targets are computed differently
    * (e.g. 'energy-network' pulses every energy-bearing building, not a fixed
@@ -66,96 +59,74 @@ export interface VirtualToolbarEntry {
 
 export type ToolbarEntry = BuildingToolbarEntry | VirtualToolbarEntry;
 
-// Toolbar palette mapped to the Architect's Drawing Board design system.
-// Functional families share tokens (extractor & battery = warm; storage &
-// energy_link = cyan; merger & watchtower = muted neutral) — overlap is
-// acceptable since icons + hotkey badges carry identity alongside color.
+// Every family pulses in phosphor (BuildingHighlightRenderer): identity comes
+// from the icon and the hotkey, not from a hue per family.
 export const toolbarEntries: readonly ToolbarEntry[] = [
   {
     kind: 'building',
     typeId: EXTRACTOR_BUILDING_TYPE_ID,
     alternates: [EXTRACTOR_MK2_BUILDING_TYPE_ID],
     shortcut: '1',
-    activeClass: 'bg-accent-warm',
     highlightFamily: [EXTRACTOR_BUILDING_TYPE_ID, EXTRACTOR_MK2_BUILDING_TYPE_ID],
-    highlightColor: PIXI.accentWarm,
   },
   {
     kind: 'building',
     typeId: STORAGE_BUILDING_TYPE_ID,
     shortcut: '2',
-    activeClass: 'bg-accent',
     highlightFamily: [STORAGE_BUILDING_TYPE_ID],
-    highlightColor: PIXI.accent,
   },
   {
     kind: 'tool',
     tool: 'belt',
     label: 'Convoyeur',
     shortcut: '3',
-    activeClass: 'bg-ink',
     highlightFamily: [...beltTypeIds('basic'), ...beltTypeIds('fast')],
-    highlightColor: PIXI.ink,
   },
   {
     kind: 'building',
     typeId: SOLAR_PANEL_BUILDING_TYPE_ID,
     shortcut: '4',
-    activeClass: 'bg-ok',
     highlightFamily: [SOLAR_PANEL_BUILDING_TYPE_ID],
-    highlightColor: PIXI.ok,
   },
   {
     kind: 'building',
     typeId: BATTERY_BASIC_BUILDING_TYPE_ID,
     alternates: [FUEL_CELL_BUILDING_TYPE_ID],
     shortcut: '5',
-    activeClass: 'bg-accent-warm',
     highlightFamily: [BATTERY_BASIC_BUILDING_TYPE_ID, FUEL_CELL_BUILDING_TYPE_ID],
-    highlightColor: PIXI.accentWarm,
   },
   {
     kind: 'building',
     typeId: MERGER_BASIC_BUILDING_TYPE_ID,
     alternates: [SPLITTER_BASIC_BUILDING_TYPE_ID],
     shortcut: '6',
-    activeClass: 'bg-ink-muted',
     highlightFamily: [MERGER_BASIC_BUILDING_TYPE_ID, SPLITTER_BASIC_BUILDING_TYPE_ID],
-    highlightColor: PIXI.inkMuted,
   },
   {
     kind: 'tool',
     tool: 'energy_link',
     label: 'Lien énergie',
     shortcut: '7',
-    activeClass: 'bg-accent',
     highlightFamily: [],
-    highlightColor: PIXI.accent,
     highlightMode: 'energy-network',
   },
   {
     kind: 'building',
     typeId: WATCHTOWER_BUILDING_TYPE_ID,
     shortcut: '8',
-    activeClass: 'bg-ink-muted',
     highlightFamily: [WATCHTOWER_BUILDING_TYPE_ID],
-    highlightColor: PIXI.inkMuted,
   },
   {
     kind: 'building',
     typeId: CONVERTER_BUILDING_TYPE_ID,
     shortcut: '9',
-    activeClass: 'bg-accent-warm',
     highlightFamily: [CONVERTER_BUILDING_TYPE_ID],
-    highlightColor: PIXI.accentWarm,
   },
   {
     kind: 'building',
     typeId: SYNTHESIZER_BUILDING_TYPE_ID,
     shortcut: '0',
-    activeClass: 'bg-accent-warm',
     highlightFamily: [SYNTHESIZER_BUILDING_TYPE_ID],
-    highlightColor: PIXI.accentWarm,
   },
 ];
 
@@ -230,7 +201,6 @@ function findEntryForTool(tool: SelectedTool): ToolbarEntry | null {
 
 export interface HighlightSpec {
   readonly buildingIds: readonly BuildingId[];
-  readonly color: number;
 }
 
 /**
@@ -250,7 +220,7 @@ export function getHighlightTargets(
       const type = getBuildingType(building.typeId);
       if (type?.energy) ids.push(id);
     }
-    return { buildingIds: ids, color: entry.highlightColor };
+    return { buildingIds: ids };
   }
 
   if (entry.highlightFamily.length === 0) return null;
@@ -259,5 +229,5 @@ export function getHighlightTargets(
   for (const [id, building] of engine.getBuildings()) {
     if (familySet.has(building.typeId)) ids.push(id);
   }
-  return { buildingIds: ids, color: entry.highlightColor };
+  return { buildingIds: ids };
 }

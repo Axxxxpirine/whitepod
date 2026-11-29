@@ -11,7 +11,8 @@ const TEX_W = GRID_WIDTH * TEX_SCALE;
 const TEX_H = GRID_HEIGHT * TEX_SCALE;
 const FOG_ALPHA = 0.92;
 
-const REVEAL_PREVIEW_COLOR = PIXI.accent;
+// A signal drawn over the world: phosphor (DESIGN.md, colour roles).
+const REVEAL_PREVIEW_COLOR = PIXI.phosphor;
 const REVEAL_PREVIEW_STROKE_ALPHA = 0.7;
 const REVEAL_PREVIEW_FILL_ALPHA = 0.08;
 const REVEAL_PREVIEW_STROKE_WIDTH = 2;

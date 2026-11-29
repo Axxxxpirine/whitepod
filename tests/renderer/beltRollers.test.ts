@@ -94,7 +94,7 @@ function twoLines() {
 describe('BeltRenderer rolling frames', () => {
   function setup() {
     const lines = twoLines();
-    const animator = new BeltFlowAnimator(app(), lines.engine);
+    const animator = new BeltFlowAnimator(app(), lines.engine, { textures: fakeWorldTextures() });
     animator.update(16);
     let now = 0;
     const textures = fakeWorldTextures();

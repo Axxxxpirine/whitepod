@@ -103,7 +103,8 @@ A level only uses the levels below it.
 - **Machine status:** breathing phosphor = running; steady amber = waiting for input; blinking amber with a tag = unpowered or exhausted deposit; red with a tag = bad input or blocked output; off = idle.
 - **Map text:** status tags and cost labels are drawn at a constant screen size (at least 14 px, times the UI scale) and hidden below a zoom of 0.75.
 - **Selection:** phosphor corner brackets. **Placement preview:** phosphor outline and tinted ghost, obstructing tiles in red.
-- **Shadows:** one direction and softness for buildings, belts, cables and items, drawn by Pixi (offset 3/5 px, blur 4, alpha 0.55); bitmaps stay shadowless.
+- **Shadows:** one direction and softness for buildings, belts, cables, plugs and items, drawn by Pixi (offset 3/5 px, blur 4, alpha 0.55); bitmaps stay shadowless. Each object gets a soft black silhouette baked once (drawn pieces: nested outlines; bitmaps: shifted copies added up), in a shadow layer under its objects that the shared light shifts and fades. No filter runs per frame.
+- **Terrain and overlays:** ground `gridTile`, water `water` (world token); grid lines in `line`, night in `screen`, the watchtower reveal preview in `phosphor`. The Mk2 extractor reuses the extractor art tinted `materialLight`, the cyan of the sprites' data strips.
 
 ## Enforcement
 

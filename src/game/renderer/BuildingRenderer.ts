@@ -1,24 +1,12 @@
 import { Container, Graphics, Sprite, Texture, type Application } from 'pixi.js';
 import { createWorldLayer } from './worldLayer';
 import { TILE_SIZE } from '../constants';
-import {
-  CONVERTER_BUILDING_TYPE_ID,
-  EXTRACTOR_BUILDING_TYPE_ID,
-  HUB_BUILDING_TYPE_ID,
-  MERGER_BASIC_BUILDING_TYPE_ID,
-  SOLAR_PANEL_BUILDING_TYPE_ID,
-  STORAGE_BUILDING_TYPE_ID,
-  SYNTHESIZER_BUILDING_TYPE_ID,
-  WATCHTOWER_BUILDING_TYPE_ID,
-  EXTRACTOR_MK2_BUILDING_TYPE_ID,
-  getBuildingType,
-  isBeltTypeId,
-} from '../data/buildingCatalog';
+import { EXTRACTOR_MK2_BUILDING_TYPE_ID, getBuildingType, isBeltTypeId } from '../data/buildingCatalog';
 import type { GameEngine } from '../engine/GameEngine';
 import type { Building } from '../types';
 import { drawPortLights, getPortLights } from './buildingPortMarkers';
 import { getBuildingTexture } from './TileSprite';
-import { PIXI } from '@/design/tokens';
+import { PIXI, PIXI_WORLD } from '@/design/tokens';
 import { getLightAnchor } from '../ui/spritePaths';
 import {
   MACHINE_LIGHT_COLOR,
@@ -27,23 +15,20 @@ import {
   type MachineLight,
 } from '../ui/machineStatus';
 import type { MachineLabel } from './world/WorldLabelRenderer';
+import { applyWorldShadow } from './world/shadow';
+import type { WorldTextures } from './world/worldTextures';
 
 const BUILDING_INSET = 2;
 const POWER_INDICATOR_RADIUS = 4;
-// Building family palette (Architect's Drawing Board).
-// Each family owns a distinct token from the design system, scoped to
-// functional roles rather than decorative hues.
-const BUILDING_TINTS: Record<string, number> = {
-  [EXTRACTOR_BUILDING_TYPE_ID]: PIXI.accentWarm,
-  [STORAGE_BUILDING_TYPE_ID]: PIXI.accent,
-  [HUB_BUILDING_TYPE_ID]: PIXI.accent,
-  [SOLAR_PANEL_BUILDING_TYPE_ID]: PIXI.ok,
-  [MERGER_BASIC_BUILDING_TYPE_ID]: PIXI.inkMuted,
-  [WATCHTOWER_BUILDING_TYPE_ID]: PIXI.inkMuted,
-  [CONVERTER_BUILDING_TYPE_ID]: PIXI.accentWarm,
-  [SYNTHESIZER_BUILDING_TYPE_ID]: PIXI.accentWarm,
-};
+/** A building whose bitmap did not load shows a plain block in this colour. */
+const MISSING_ART_TINT = PIXI.inkFaint;
+const NO_TINT = 0xffffff;
 const DEFAULT_BUILDING_ALPHA = 0.95;
+
+export interface BuildingRendererOptions {
+  /** Supplies each building type's soft silhouette (`buildingShadow`). */
+  readonly textures: WorldTextures;
+}
 
 function isBuildingVisible(
   building: Building,
@@ -63,12 +48,27 @@ function isBuildingVisible(
   );
 }
 
+/**
+ * Buildings in view as pooled sprites, each over its soft shadow (a silhouette
+ * baked once per type, see `WorldTextures.buildingShadow`, in a layer under
+ * every building that the shared light shifts and fades), with port lights
+ * and a status light on top.
+ *
+ * A building's shadow is acquired and released with its sprite: buildings out
+ * of view cost nothing, and no shadow is ever drawn or filtered per frame.
+ */
 export class BuildingRenderer {
+  /** Camera layer of the shadows, under the buildings. */
+  private readonly shadowCamera: Container;
+  /** The shadows themselves, shifted and faded by `applyWorldShadow`. */
+  private readonly shadowLayer: Container;
   private readonly buildingContainer: Container;
   private readonly indicatorContainer: Container;
   private readonly portMarkerContainer: Container;
   private readonly spritePool: Sprite[] = [];
+  private readonly shadowPool: Sprite[] = [];
   private readonly activeSprites: Map<number, Sprite> = new Map();
+  private readonly activeShadows: Map<number, Sprite> = new Map();
   private readonly activeIndicators: Map<number, Graphics> = new Map();
   private readonly activePortMarkers: Map<number, Graphics> = new Map();
   /** The connections/buildings revision each port light was drawn on. */
@@ -78,13 +78,20 @@ export class BuildingRenderer {
   private readonly indicatorLightCache: Map<number, MachineLight> = new Map();
   private readonly labels: MachineLabel[] = [];
   private readonly engine: GameEngine;
+  private readonly textures: WorldTextures;
 
-  constructor(app: Application, engine: GameEngine) {
+  constructor(app: Application, engine: GameEngine, options: BuildingRendererOptions) {
     this.engine = engine;
+    this.textures = options.textures;
+    this.shadowCamera = createWorldLayer();
+    this.shadowLayer = new Container();
+    applyWorldShadow(this.shadowLayer);
+    this.shadowCamera.addChild(this.shadowLayer);
     this.buildingContainer = createWorldLayer();
     this.buildingContainer.sortableChildren = true;
     this.indicatorContainer = createWorldLayer();
     this.portMarkerContainer = createWorldLayer();
+    app.stage.addChild(this.shadowCamera);
     app.stage.addChild(this.buildingContainer);
     app.stage.addChild(this.portMarkerContainer);
     app.stage.addChild(this.indicatorContainer);
@@ -97,6 +104,8 @@ export class BuildingRenderer {
     this.buildingContainer.x = -viewport.centerX * viewport.zoom + viewport.screenWidth / 2;
     this.buildingContainer.y = -viewport.centerY * viewport.zoom + viewport.screenHeight / 2;
     this.buildingContainer.scale.set(viewport.zoom);
+    this.shadowCamera.position.copyFrom(this.buildingContainer.position);
+    this.shadowCamera.scale.set(viewport.zoom);
     this.indicatorContainer.x = this.buildingContainer.x;
     this.indicatorContainer.y = this.buildingContainer.y;
     this.indicatorContainer.scale.set(viewport.zoom);
@@ -134,6 +143,12 @@ export class BuildingRenderer {
         this.buildingContainer.addChild(sprite);
         this.activeSprites.set(building.id, sprite);
       }
+      let shadow = this.activeShadows.get(building.id);
+      if (!shadow) {
+        shadow = this.acquireShadow();
+        this.shadowLayer.addChild(shadow);
+        this.activeShadows.set(building.id, shadow);
+      }
 
       const buildingTexture = getBuildingTexture(building.typeId);
       sprite.texture = buildingTexture ?? Texture.WHITE;
@@ -151,10 +166,21 @@ export class BuildingRenderer {
         sprite.height = type.footprint.h * TILE_SIZE - BUILDING_INSET * 2;
       }
       sprite.zIndex = zIndex;
-      const textureTint = building.typeId === EXTRACTOR_MK2_BUILDING_TYPE_ID ? PIXI.accent : 0xffffff;
-      sprite.tint = buildingTexture ? textureTint : (BUILDING_TINTS[building.typeId] ?? PIXI.ink);
+      const textureTint = building.typeId === EXTRACTOR_MK2_BUILDING_TYPE_ID ? PIXI_WORLD.materialLight : NO_TINT;
+      sprite.tint = buildingTexture ? textureTint : MISSING_ART_TINT;
       sprite.alpha = DEFAULT_BUILDING_ALPHA;
       sprite.visible = true;
+
+      // The silhouette is the sprite's own size plus its soft edge, centred on it and turned with it.
+      const silhouette = buildingTexture ? this.textures.buildingShadow.get(building.typeId) : undefined;
+      if (silhouette) {
+        shadow.texture = silhouette;
+        shadow.position.copyFrom(sprite.position);
+        shadow.angle = sprite.angle;
+        shadow.visible = true;
+      } else {
+        shadow.visible = false;
+      }
 
       if (type.ports.length === 0) {
         this.releasePortMarker(building.id);
@@ -219,6 +245,7 @@ export class BuildingRenderer {
       sprite.visible = false;
       this.spritePool.push(sprite);
       this.activeSprites.delete(id);
+      this.releaseShadow(id);
       this.releasePortMarker(id);
       this.releaseIndicator(id);
     }
@@ -233,6 +260,22 @@ export class BuildingRenderer {
     const sprite = this.spritePool.pop() ?? new Sprite(Texture.WHITE);
     sprite.visible = true;
     return sprite;
+  }
+
+  private acquireShadow(): Sprite {
+    const shadow = this.shadowPool.pop() ?? new Sprite(Texture.EMPTY);
+    shadow.anchor.set(0.5);
+    shadow.visible = true;
+    return shadow;
+  }
+
+  private releaseShadow(id: number): void {
+    const shadow = this.activeShadows.get(id);
+    if (!shadow) return;
+    this.shadowLayer.removeChild(shadow);
+    shadow.visible = false;
+    this.shadowPool.push(shadow);
+    this.activeShadows.delete(id);
   }
 
   private acquireIndicator(): Graphics {
@@ -270,13 +313,16 @@ export class BuildingRenderer {
   }
 
   destroy(): void {
+    this.shadowCamera.destroy({ children: true });
     this.buildingContainer.destroy({ children: true });
     this.portMarkerContainer.destroy({ children: true });
     this.indicatorContainer.destroy({ children: true });
     this.spritePool.length = 0;
+    this.shadowPool.length = 0;
     this.portMarkerPool.length = 0;
     this.indicatorPool.length = 0;
     this.activeSprites.clear();
+    this.activeShadows.clear();
     this.activePortMarkers.clear();
     this.portMarkerKeys.clear();
     this.activeIndicators.clear();

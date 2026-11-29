@@ -1,4 +1,4 @@
-import { Container, Graphics, type Application } from 'pixi.js';
+import { Container, Graphics, type Application, type Texture } from 'pixi.js';
 import { createWorldLayer } from './worldLayer';
 import { TILE_SIZE } from '../constants';
 import { getBuildingType } from '../data/buildingCatalog';
@@ -14,9 +14,12 @@ import {
   type WorldPoint,
   type EnergyLinkSegment,
 } from './world/cableGeometry';
-import { applyWorldShadow } from './world/shadow';
+import { SHADOW_PAD, applyWorldShadow } from './world/shadow';
 import { CABLE_SHADOW_HEIGHT, PLUG_SIZE, type WorldTextures } from './world/worldTextures';
 import { PIXI, PIXI_WORLD } from '@/design/tokens';
+
+/** Side of the plug's soft silhouette (`plugShadow`). */
+const PLUG_SHADOW_SIZE = PLUG_SIZE + 2 * SHADOW_PAD;
 
 export type { EnergyLinkSegment } from './world/cableGeometry';
 
@@ -27,7 +30,7 @@ interface LinkPreviewState {
 }
 
 export interface EnergyLinkRendererOptions {
-  /** World textures baked once by the canvas (plug, cable shadow). */
+  /** World textures baked once by the canvas (plug, cable and plug shadows). */
   readonly textures: WorldTextures;
 }
 
@@ -334,13 +337,14 @@ function buildFlowComponents(engine: GameEngine, segments: readonly EnergyLinkSe
  * way the energy flows.
  *
  * - Sheaths, shadows and plugs (`sheath`, `shadow`, `plugs`) are laid once for
- *   the whole map and again only when links or buildings change.
+ *   the whole map and again only when links or buildings change; the shadow
+ *   layer holds the cables' strips and the plugs' silhouettes.
  * - Highlights and pulse dots (`graphics`) are still at rest too (redrawn on
  *   the same change), and drawn every frame in the link tool, in one Graphics.
  * - `overlayLayer`, which the canvas mounts over the buildings, holds what
  *   the sprites would hide: the joint of a link between touching footprints
- *   (its plug, laid with the cables, and in the link tool its pulse, from
- *   centre to centre) and the pending link following the pointer.
+ *   (its plug over its own shadow, laid with the cables, and in the link tool
+ *   its pulse, from centre to centre) and the pending link following the pointer.
  */
 export class EnergyLinkRenderer {
   private readonly container: Container;
@@ -352,6 +356,8 @@ export class EnergyLinkRenderer {
   private readonly plugs: Graphics;
   /** Plugs of the links between touching footprints, laid with the cables. */
   private readonly joints: Graphics;
+  /** The joints' shadows, over the sprites too, under the joints. */
+  private readonly jointShadow: Graphics;
   /** Pulse across the joints and the pending link: drawn when `graphics` is. */
   private readonly overlay: Graphics;
   /** Centre to centre line of each joint, by link (`min:max` building ids). */
@@ -393,9 +399,13 @@ export class EnergyLinkRenderer {
     this.container.addChild(shadowLayer, this.sheath, this.graphics, this.plugs);
     app.stage.addChild(this.container);
     this.overlayLayer = createWorldLayer();
+    const jointShadowLayer = new Container();
+    applyWorldShadow(jointShadowLayer);
+    this.jointShadow = new Graphics();
+    jointShadowLayer.addChild(this.jointShadow);
     this.joints = new Graphics();
     this.overlay = new Graphics();
-    this.overlayLayer.addChild(this.joints, this.overlay);
+    this.overlayLayer.addChild(jointShadowLayer, this.joints, this.overlay);
     this.currentMode = getState().mode;
     this.fromStyle = getEnergyLinkStyle(this.currentMode);
     this.toStyle = this.fromStyle;
@@ -490,6 +500,7 @@ export class EnergyLinkRenderer {
     this.sheath.clear();
     this.plugs.clear();
     this.joints.clear();
+    this.jointShadow.clear();
     this.jointLines = new Map();
     this.jointCount = 0;
 
@@ -508,13 +519,14 @@ export class EnergyLinkRenderer {
       this.shadow
         .setTransform(Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), a.x, a.y)
         .texture(this.textures.cableShadow, NO_TINT, 0, -CABLE_SHADOW_HEIGHT / 2, length, CABLE_SHADOW_HEIGHT);
-      // A plug at each end, along the cable, resting just outside its footprint.
+      // A plug at each end, along the cable, resting just outside its footprint, over its shadow.
       const ends = plugCentres(segment, PLUG_SIZE / 2);
-      for (const end of [ends.a, ends.b]) layPlug(this.plugs, this.textures, end, angle);
+      for (const end of [ends.a, ends.b]) {
+        layPlug(this.plugs, this.textures.plug, PLUG_SIZE, end, angle);
+        layPlug(this.shadow, this.textures.plugShadow, PLUG_SHADOW_SIZE, end, angle);
+      }
     }
-    this.shadow.resetTransform();
-    this.plugs.resetTransform();
-    this.joints.resetTransform();
+    for (const g of [this.shadow, this.plugs, this.joints, this.jointShadow]) g.resetTransform();
     // Every sheath in one stroke.
     if (sheathed) this.sheath.stroke({ color: PIXI_WORLD.cableSheath, width: CABLE_SHEATH_WIDTH, cap: 'round' });
   }
@@ -531,7 +543,8 @@ export class EnergyLinkRenderer {
     const fromCentre = footprintCenter(from);
     const toCentre = footprintCenter(to);
     const angle = Math.atan2(toCentre.y - fromCentre.y, toCentre.x - fromCentre.x);
-    layPlug(this.joints, this.textures, segment.fromPoint, angle);
+    layPlug(this.joints, this.textures.plug, PLUG_SIZE, segment.fromPoint, angle);
+    layPlug(this.jointShadow, this.textures.plugShadow, PLUG_SHADOW_SIZE, segment.fromPoint, angle);
     const lowFirst = segment.fromId < segment.toId;
     this.jointLines.set(linkKey(segment), {
       low: lowFirst ? fromCentre : toCentre,
@@ -735,13 +748,11 @@ function linkKey(segment: EnergyLinkSegment): string {
   return segment.fromId < segment.toId ? `${segment.fromId}:${segment.toId}` : `${segment.toId}:${segment.fromId}`;
 }
 
-/** Adds a plug centred on `at`, turned to `angle`, to `target`. */
-function layPlug(target: Graphics, textures: WorldTextures, at: WorldPoint, angle: number): void {
+/** Adds a plug (or its shadow, `size` px square) centred on `at`, turned to `angle`, to `target`. */
+function layPlug(target: Graphics, texture: Texture, size: number, at: WorldPoint, angle: number): void {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  target
-    .setTransform(cos, sin, -sin, cos, at.x, at.y)
-    .texture(textures.plug, NO_TINT, -PLUG_SIZE / 2, -PLUG_SIZE / 2, PLUG_SIZE, PLUG_SIZE);
+  target.setTransform(cos, sin, -sin, cos, at.x, at.y).texture(texture, NO_TINT, -size / 2, -size / 2, size, size);
 }
 
 /** True when the segment's box meets the given box (world px). */

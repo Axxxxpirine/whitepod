@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { Container, type Application } from 'pixi.js';
+import { Container, type Application, type Graphics } from 'pixi.js';
 import { GameEngine } from '@/game/engine/GameEngine';
 import {
   EnergyLinkRenderer,
@@ -540,6 +540,44 @@ describe('EnergyLinkRenderer cables', () => {
     expect(api.jointDotCountLastFrame).toBeGreaterThan(0);
     expect(api.flowDotCountLastFrame).toBe(api.jointDotCountLastFrame);
 
+    renderer.destroy();
+  });
+
+  it('casts a soft shadow under every plug and joint, from the shared light', () => {
+    const engine = makeEngine();
+    engine.setSimulationTime(0.5);
+    engine.placeResource(4, 1, ResourceType.Regolith);
+    engine.placeResource(2, 5, ResourceType.Regolith);
+    const solarId = engine.placeBuilding('solar_panel', { x: 1, y: 1 })!;
+    const extractorId = engine.placeBuilding('extractor_basic', { x: 4, y: 1 })!;
+    expect(engine.connectBuildings(solarId, extractorId)).toBe(true);
+    // Touching footprints: a joint, no cable.
+    const jointSolar = engine.placeBuilding('solar_panel', { x: 1, y: 5 })!;
+    const jointExtractor = engine.placeBuilding('extractor_basic', { x: 2, y: 5 })!;
+    expect(engine.connectBuildings(jointSolar, jointExtractor)).toBe(true);
+
+    const textures = fakeWorldTextures();
+    const renderer = new EnergyLinkRenderer(
+      { stage: new Container() } as unknown as Application,
+      engine,
+      () => ({ mode: 'normal', pendingSourceId: null, mouseWorldPos: null }),
+      { textures },
+    );
+    const api = renderer as unknown as { shadow: Graphics; jointShadow: Graphics; joints: Graphics };
+    focusViewportOnEnergyLinks(engine);
+    renderer.render();
+
+    const images = (g: Graphics, texture: unknown) =>
+      g.context.instructions.filter((i) => i.action === 'texture' && (i.data as { image: unknown }).image === texture);
+    // Two plugs on the cable, each with its shadow, in the cables' shadow layer.
+    expect(images(api.shadow, textures.plugShadow)).toHaveLength(2);
+    expect(images(api.shadow, textures.cableShadow)).toHaveLength(1);
+    // The joint, over the sprites, casts its shadow over them too, under the plug.
+    expect(images(api.jointShadow, textures.plugShadow)).toHaveLength(1);
+    const layer = api.jointShadow.parent!;
+    expect(layer.parent).toBe(renderer.overlayLayer);
+    expect([layer.x, layer.y, layer.alpha]).toEqual([PIXI_WORLD.shadow.dx, PIXI_WORLD.shadow.dy, PIXI_WORLD.shadow.alpha]);
+    expect(renderer.overlayLayer.children.indexOf(layer)).toBeLessThan(renderer.overlayLayer.children.indexOf(api.joints));
     renderer.destroy();
   });
 

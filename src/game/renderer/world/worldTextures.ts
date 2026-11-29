@@ -1,14 +1,17 @@
-import { Graphics, RenderTexture, type Renderer, type Texture } from 'pixi.js';
+import { Container, Graphics, RenderTexture, type Renderer, type Texture } from 'pixi.js';
 import { TILE_SIZE } from '../../constants';
-import type { BeltTier } from '../../types';
+import { getBuildingType } from '../../data/buildingCatalog';
+import type { BeltTier, BuildingTypeId, ResourceType } from '../../types';
 import { PIXI_WORLD } from '@/design/tokens';
 import { ROLLER_FRAMES, ROLLER_PITCH } from './beltRollers';
 import { CABLE_SHEATH_WIDTH } from './cableGeometry';
-import { WORLD_SHADOW_COLOR, shadowRampLayers } from './shadow';
+import { SHADOW_PAD, WORLD_SHADOW_COLOR, shadowRampLayers, shadowStamps } from './shadow';
 
 /**
- * Procedural world textures (belts, plugs), drawn once from the world tokens
- * when the renderer starts: no image files to keep in step with the tokens.
+ * Procedural world textures (belts, plugs, shadows), drawn once from the world
+ * tokens when the renderer starts: no image files to keep in step with the
+ * tokens. The soft silhouettes of the bitmaps (buildings, items) are baked at
+ * the same moment, from the loaded bitmaps.
  *
  * Pieces are drawn in a TILE_SIZE box and baked at WORLD_TEXTURE_RESOLUTION
  * texels per world px (128 texels per tile), with mipmaps: crisp up to zoom 2
@@ -21,6 +24,21 @@ import { WORLD_SHADOW_COLOR, shadowRampLayers } from './shadow';
  * - end cap: closes the East edge.
  */
 export const WORLD_TEXTURE_RESOLUTION = 4;
+
+/** How a texture is baked: texels per world px, and whether its edges are multisampled. */
+export interface BakeQuality {
+  readonly resolution: number;
+  readonly antialias: boolean;
+}
+
+/** Pieces with crisp drawn edges (belts, plugs). */
+export const PIECE_QUALITY: BakeQuality = { resolution: WORLD_TEXTURE_RESOLUTION, antialias: true };
+/**
+ * Soft silhouettes of the bitmaps and the plug: their edge is a 4 px ramp, so
+ * 2 texels per world px hold it and multisampling would add nothing (a 5 x 5
+ * hub silhouette is 336 texels square, under 0.6 MB with its mipmaps).
+ */
+export const SILHOUETTE_QUALITY: BakeQuality = { resolution: 2, antialias: false };
 
 export type BeltPieceShape = 'straight' | 'corner';
 
@@ -39,11 +57,31 @@ export interface WorldTextures {
    * it stretches to any cable length.
    */
   readonly cableShadow: Texture;
+  /** Soft silhouette of the plug, `PLUG_SIZE` plus `SHADOW_PAD` on each side, centred like it. */
+  readonly plugShadow: Texture;
+  /**
+   * Soft silhouette of each building's bitmap at its footprint size, plus
+   * `SHADOW_PAD` on each side: centred on the sprite and turned with it.
+   */
+  readonly buildingShadow: ReadonlyMap<BuildingTypeId, Texture>;
+  /** Soft silhouette of each item's bitmap at `BELT_ITEM_SIZE`, plus `SHADOW_PAD` on each side. */
+  readonly itemShadow: ReadonlyMap<ResourceType, Texture>;
   destroy(): void;
 }
 
+/** The loaded bitmaps the silhouettes are baked from (`TileSprite.loadedBitmaps`). */
+export interface WorldBitmaps {
+  readonly buildings: ReadonlyMap<BuildingTypeId, Texture>;
+  readonly items: ReadonlyMap<ResourceType, Texture>;
+}
+
 /** Draws one piece into a `width` x `height` world px box and returns it as a texture. */
-export type BakeTexture = (draw: (graphics: Graphics) => void, width: number, height: number) => Texture;
+export type BakeTexture = (
+  draw: (graphics: Graphics) => void,
+  width: number,
+  height: number,
+  quality: BakeQuality,
+) => Texture;
 
 const TIERS: readonly BeltTier[] = ['basic', 'fast'];
 const W = PIXI_WORLD;
@@ -66,6 +104,8 @@ const CORNER_OUTER = BAND_BOTTOM;
 const CORNER_ROLLERS = 3;
 const QUARTER = Math.PI / 2;
 export const PLUG_SIZE = 12 * U;
+/** Side of an item travelling on a belt, in world px. */
+export const BELT_ITEM_SIZE = Math.round(TILE_SIZE * 0.36);
 /** Height of the cable shadow strip: the sheath plus its soft edge on both sides. */
 export const CABLE_SHADOW_HEIGHT = CABLE_SHEATH_WIDTH + 2 * PIXI_WORLD.shadow.blur;
 
@@ -216,22 +256,78 @@ function drawCableShadow(g: Graphics): void {
   }
 }
 
+const PLUG_INSET = 1 * U;
+const PLUG_BODY = { x: PLUG_INSET, y: 2 * U, width: PLUG_SIZE - 2 * PLUG_INSET, height: 8 * U, radius: 2 * U };
+
 function drawPlug(g: Graphics): void {
-  const inset = 1 * U;
-  g.roundRect(inset, 2 * U, PLUG_SIZE - 2 * inset, 8 * U, 2 * U).fill(W.plugBody);
+  const inset = PLUG_INSET;
+  const body = PLUG_BODY;
+  g.roundRect(body.x, body.y, body.width, body.height, body.radius).fill(W.plugBody);
   g.rect(2 * inset, 2.5 * U, PLUG_SIZE - 4 * inset, 1 * U).fill(W.beltRailHighlight);
   g.rect(3.5 * U, 6 * U, 1.5 * U, 3 * U).fill(W.beltBed);
   g.rect(7 * U, 6 * U, 1.5 * U, 3 * U).fill(W.beltBed);
 }
 
+/** The plug body grown or shrunk by each ramp layer, in a box padded by SHADOW_PAD. */
+function drawPlugShadow(g: Graphics): void {
+  const body = PLUG_BODY;
+  for (const { spread, alpha } of shadowRampLayers()) {
+    const width = body.width + 2 * spread;
+    const height = body.height + 2 * spread;
+    const radius = Math.min(Math.max(0, body.radius + spread), width / 2, height / 2);
+    g.roundRect(SHADOW_PAD + body.x - spread, SHADOW_PAD + body.y - spread, width, height, radius).fill({
+      color: WORLD_SHADOW_COLOR,
+      alpha,
+    });
+  }
+}
+
+/**
+ * A bitmap's silhouette drawn at `size` world px, softened by `shadowStamps`:
+ * black copies (tint 0 keeps only the bitmap's alpha) added together.
+ */
+function drawSilhouette(g: Graphics, source: Texture, size: number): void {
+  g.blendMode = 'add';
+  for (const { dx, dy, alpha } of shadowStamps()) {
+    g.setFillStyle({ alpha });
+    g.texture(source, WORLD_SHADOW_COLOR, SHADOW_PAD + dx, SHADOW_PAD + dy, size, size);
+  }
+}
+
 /** Builds every world texture with `bake` (the GPU one in the game, a stand-in in tests). */
-export function assembleWorldTextures(bake: BakeTexture): WorldTextures {
+export function assembleWorldTextures(bake: BakeTexture, bitmaps: WorldBitmaps): WorldTextures {
   const all: Texture[] = [];
-  const make = (draw: (graphics: Graphics) => void, width = TILE_SIZE, height = TILE_SIZE) => {
-    const texture = bake(draw, width, height);
+  const make = (
+    draw: (graphics: Graphics) => void,
+    width = TILE_SIZE,
+    height = TILE_SIZE,
+    quality: BakeQuality = PIECE_QUALITY,
+  ) => {
+    const texture = bake(draw, width, height, quality);
     all.push(texture);
     return texture;
   };
+  // One silhouette per bitmap and size: types that share their art share it.
+  const silhouettes = new Map<string, Texture>();
+  const silhouette = (source: Texture, size: number) => {
+    const key = `${source.uid}:${size}`;
+    let texture = silhouettes.get(key);
+    if (!texture) {
+      const padded = size + 2 * SHADOW_PAD;
+      texture = make((g) => drawSilhouette(g, source, size), padded, padded, SILHOUETTE_QUALITY);
+      silhouettes.set(key, texture);
+    }
+    return texture;
+  };
+  const buildingShadow = new Map<BuildingTypeId, Texture>();
+  for (const [typeId, source] of bitmaps.buildings) {
+    const type = getBuildingType(typeId);
+    // Footprints are square (catalog); the sprite fills its footprint.
+    if (type) buildingShadow.set(typeId, silhouette(source, type.footprint.w * TILE_SIZE));
+  }
+  const itemShadow = new Map<ResourceType, Texture>();
+  for (const [resource, source] of bitmaps.items) itemShadow.set(resource, silhouette(source, BELT_ITEM_SIZE));
+
   const frames = (draw: (g: Graphics, tier: BeltTier, frame: number) => void) =>
     Object.fromEntries(
       TIERS.map((tier) => [
@@ -250,28 +346,37 @@ export function assembleWorldTextures(bake: BakeTexture): WorldTextures {
     beltShadow: { straight: make(drawStraightShadow), corner: make(drawCornerShadow) },
     plug: make(drawPlug, PLUG_SIZE, PLUG_SIZE),
     cableShadow: make(drawCableShadow, TILE_SIZE, CABLE_SHADOW_HEIGHT),
+    plugShadow: make(drawPlugShadow, PLUG_SIZE + 2 * SHADOW_PAD, PLUG_SIZE + 2 * SHADOW_PAD, SILHOUETTE_QUALITY),
+    buildingShadow,
+    itemShadow,
     destroy() {
       for (const texture of all) texture.destroy(true);
       all.length = 0;
+      silhouettes.clear();
+      buildingShadow.clear();
+      itemShadow.clear();
     },
   };
 }
 
-/** Draws the world textures on the GPU. Call once after `app.init`. */
-export function buildWorldTextures(renderer: Renderer): WorldTextures {
-  return assembleWorldTextures((draw, width, height) => {
+/** Draws the world textures on the GPU. Call once after `app.init` and the bitmap loads. */
+export function buildWorldTextures(renderer: Renderer, bitmaps: WorldBitmaps): WorldTextures {
+  return assembleWorldTextures((draw, width, height, quality) => {
     const graphics = new Graphics();
     draw(graphics);
+    // A child, not the root of the render: its blend mode (the silhouettes' `add`) applies.
+    const root = new Container();
+    root.addChild(graphics);
     const texture = RenderTexture.create({
       width,
       height,
-      resolution: WORLD_TEXTURE_RESOLUTION,
-      antialias: true,
+      resolution: quality.resolution,
+      antialias: quality.antialias,
       autoGenerateMipmaps: true,
     });
-    renderer.render({ container: graphics, target: texture, clear: true, clearColor: [0, 0, 0, 0] });
+    renderer.render({ container: root, target: texture, clear: true, clearColor: [0, 0, 0, 0] });
     texture.source.updateMipmaps();
-    graphics.destroy();
+    root.destroy({ children: true });
     return texture;
-  });
+  }, bitmaps);
 }

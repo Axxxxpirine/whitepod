@@ -32,7 +32,7 @@ import { OfflineSession } from '@/game/idle/OfflineSession';
 import { PIXI } from '@/design/tokens';
 import { createDebouncedTask, type DebouncedTask } from '@/lib/debouncedTask';
 import { useGameStore } from '@/store/useGameStore';
-import { loadBuildingTextures, loadResourceTextures } from '@/game/renderer/TileSprite';
+import { loadBuildingTextures, loadResourceTextures, loadedBitmaps } from '@/game/renderer/TileSprite';
 import { ResourceType, type SelectedTool } from '@/game/types';
 import { getBuildingType } from '@/game/data/buildingCatalog';
 import { finalizePendingScenarioInstall } from '@/game/scenarios/applyScenario';
@@ -303,7 +303,7 @@ export function GameCanvas() {
         },
       });
 
-      worldTextures = buildWorldTextures(app.renderer);
+      worldTextures = buildWorldTextures(app.renderer, loadedBitmaps());
       gridRenderer = new GridRenderer(app, engine);
       terrainDecalRenderer = new TerrainDecalRenderer(app, engine);
       resourceRenderer = new ResourceRenderer(app, engine);
@@ -323,12 +323,12 @@ export function GameCanvas() {
           mouseWorldPos,
         };
       }, { textures: worldTextures });
-      buildingRenderer = new BuildingRenderer(app, engine);
+      buildingRenderer = new BuildingRenderer(app, engine, { textures: worldTextures });
       beltRenderer = new BeltRenderer(app, engine, {
         textures: worldTextures,
         movingBeltIds: () => beltFlowAnimator!.getMovingBeltIds(),
       });
-      beltFlowAnimator = new BeltFlowAnimator(app, engine);
+      beltFlowAnimator = new BeltFlowAnimator(app, engine, { textures: worldTextures });
       buildingHighlightRenderer = new BuildingHighlightRenderer(app, engine, () => {
         const { selectedTool } = useGameStore.getState();
         return { selectedTool };
