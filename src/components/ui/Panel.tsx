@@ -31,13 +31,19 @@ export function Panel({
       className={cn(
         'relative rounded-sm bg-grain text-ink shadow-panel',
         elevated ? 'bg-console-raised' : 'bg-console',
-        variant === 'dev' && 'border-t-2 border-amber',
         className,
       )}
       {...rest}
     >
       {variant === 'dev' && (
-        <span className="absolute right-2 top-1 font-mono text-kicker text-amber">DEV</span>
+        <>
+          <span
+            aria-hidden="true"
+            data-frame="dashed"
+            className="pointer-events-none absolute inset-1 rounded-sm border border-dashed border-ink-faint"
+          />
+          <span className="absolute right-2 top-1 font-mono text-kicker text-ink-muted">DEV</span>
+        </>
       )}
       {children}
       {variant === 'floating' && arrow && (
@@ -45,8 +51,9 @@ export function Panel({
           aria-hidden="true"
           data-arrow={arrow}
           className={cn(
-            'absolute left-1/2 size-2 -translate-x-1/2 rotate-45 bg-console shadow-panel',
-            arrow === 'top' ? '-top-1' : '-bottom-1',
+            // Outline on the two outer edges only, no shadow: the inner half hides in the panel.
+            'absolute left-1/2 size-2 -translate-x-1/2 rotate-45 bg-console',
+            arrow === 'top' ? '-top-1 border-l border-t border-black' : '-bottom-1 border-b border-r border-black',
           )}
         />
       )}

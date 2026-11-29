@@ -64,6 +64,20 @@ describe('Panel', () => {
     render(<Panel variant="dev">contenu</Panel>);
     expect(screen.getByText('DEV')).toBeInTheDocument();
   });
+  it('frames dev panels with a dashed outline, and only them', () => {
+    const { container, rerender } = render(<Panel variant="dev">x</Panel>);
+    const frame = container.querySelector('[data-frame="dashed"]');
+    expect(frame).not.toBeNull();
+    expect(frame!.className).toContain('border-dashed');
+    rerender(<Panel>x</Panel>);
+    expect(container.querySelector('[data-frame]')).toBeNull();
+  });
+  it('gives the arrow its own outline and no panel shadow', () => {
+    const { container } = render(<Panel variant="floating" arrow="top">x</Panel>);
+    const arrow = container.querySelector('[data-arrow="top"]')!;
+    expect(arrow.className).not.toContain('shadow-panel');
+    expect(arrow.className).toContain('border-t');
+  });
   it('draws the arrow only on floating panels', () => {
     const { container, rerender } = render(<Panel variant="floating" arrow="bottom">x</Panel>);
     expect(container.querySelector('[data-arrow="bottom"]')).not.toBeNull();
