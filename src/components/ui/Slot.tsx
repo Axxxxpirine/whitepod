@@ -48,7 +48,7 @@ export function Slot({ hotkey, state, art, cost, label, describedBy, onSelect, c
       <span
         className={cn(
           'absolute left-1.5 top-1 font-mono text-kicker',
-          state === 'active' ? 'text-phosphor' : 'text-ink-faint',
+          state === 'active' ? 'text-phosphor' : 'text-ink-muted',
         )}
       >
         {hotkey}
@@ -61,7 +61,7 @@ export function Slot({ hotkey, state, art, cost, label, describedBy, onSelect, c
           <span
             className={cn(
               'absolute inset-x-0 bottom-0.5 flex items-center justify-center gap-1 font-mono text-kicker tabular-nums',
-              state === 'unaffordable' ? 'text-red' : state === 'active' ? 'text-ink' : 'text-ink-muted',
+              state === 'unaffordable' ? 'text-amber' : state === 'active' ? 'text-ink' : 'text-ink-muted',
             )}
           >
             {cost}

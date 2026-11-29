@@ -5,7 +5,7 @@ import { BuildingPicker } from './BuildingPicker';
 export function BuildBar() {
   return (
     <Panel className="flex flex-col items-center gap-2 px-3 pb-3 pt-2.5">
-      <Kicker>Construction</Kicker>
+      <Kicker className="block text-center">Construction</Kicker>
       <BuildingPicker />
     </Panel>
   );

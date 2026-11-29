@@ -252,7 +252,9 @@ describe('BuildBar', () => {
     useGameStore.setState({ engine: stockedCampaign(1000) });
     render(<BuildBar />);
 
-    expect(screen.getByText('Construction')).toBeInTheDocument();
+    const heading = screen.getByText('Construction');
+    expect(heading).toBeVisible();
+    expect(heading.compareDocumentPosition(screen.getByRole('toolbar')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const slots = within(screen.getByRole('toolbar')).getAllByRole('button');
     expect(slots).toHaveLength(10);
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].forEach((key, i) => {

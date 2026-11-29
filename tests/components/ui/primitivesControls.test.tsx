@@ -7,6 +7,19 @@ import { Button } from '@/components/ui/Button';
 import { Tooltip } from '@/components/ui/Tooltip';
 
 describe('Slot', () => {
+  it('uses amber for an unaffordable cost and muted ink for idle hotkeys', () => {
+    render(
+      <>
+        <Slot hotkey="4" state="unaffordable" label="Solaire" cost="10" onSelect={() => {}} />
+        <Slot hotkey="5" state="idle" label="Stock" onSelect={() => {}} />
+      </>,
+    );
+    expect(screen.getByText('10')).toHaveClass('text-amber');
+    expect(screen.getByText('10')).not.toHaveClass('text-red');
+    expect(screen.getByText('5')).toHaveClass('text-ink-muted');
+    expect(screen.getByText('5')).not.toHaveClass('text-ink-faint');
+  });
+
   it('locked: aria-disabled and never selects', () => {
     const onSelect = vi.fn();
     render(<Slot hotkey="1" state="locked" label="Foreuse" onSelect={onSelect} />);
