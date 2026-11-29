@@ -46,7 +46,7 @@ export function Tooltip({ content, children, id, side = 'top' }: TooltipProps) {
         side={side}
         content={content}
         className={cn(
-          'absolute left-1/2 z-10 -translate-x-1/2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+          'absolute left-1/2 z-hud -translate-x-1/2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
           side === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
         )}
       />

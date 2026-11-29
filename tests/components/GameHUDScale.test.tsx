@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameHUD } from '@/components/GameHUD';
 import { measureHud } from '@/components/hud/measureHud';
@@ -77,6 +77,49 @@ describe('GameHUD scale measurement', () => {
     vi.stubGlobal('innerWidth', 1920);
     vi.stubGlobal('innerHeight', 1080);
     render(<GameHUD />);
+    expect(useGameStore.getState().effectiveUiScale).toBe(1);
+  });
+
+  it('keeps the scale when the coordinates chip and the tool readout come and go', async () => {
+    // The bottom-left column's height follows its content (300 px per panel) and is the
+    // tallest part: a chip mounted in it would raise the required height.
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.hud === 'left') return 100 + 300 * this.querySelectorAll('[data-variant]').length;
+      return this.dataset.hud ? COLUMN_HEIGHT : 0;
+    });
+    let frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const settle = async () => {
+      // MutationObserver callbacks are microtasks; the measure then waits for a frame.
+      await act(async () => {});
+      act(() => {
+        const due = frames;
+        frames = [];
+        due.forEach((cb) => cb(0));
+      });
+    };
+    vi.stubGlobal('innerWidth', 1920);
+    vi.stubGlobal('innerHeight', 5000);
+    useGameStore.setState({ hoverTile: null, selectedTool: { kind: 'select' } });
+    const { container } = render(<GameHUD />);
+    const root = container.firstElementChild as HTMLElement;
+    const before = measureHud(root)!;
+    // The window is exactly as tall as the HUD needs at the chosen scale: any growth would overflow.
+    vi.stubGlobal('innerHeight', before.height);
+    act(() => window.dispatchEvent(new Event('resize')));
+    await settle();
+    expect(useGameStore.getState().effectiveUiScale).toBe(1);
+
+    act(() => useGameStore.setState({ hoverTile: { x: 3, y: 4 }, selectedTool: { kind: 'belt', tier: 'basic' } }));
+    await settle();
+    expect(screen.getByText(/x 3 · y 4/)).toBeInTheDocument();
+    expect(screen.getByText('Outil')).toBeInTheDocument();
+    expect(measureHud(root)).toEqual(before);
+    expect(useGameStore.getState().effectiveUiScale).toBe(1);
+
+    act(() => useGameStore.setState({ hoverTile: null, selectedTool: { kind: 'select' } }));
+    await settle();
     expect(useGameStore.getState().effectiveUiScale).toBe(1);
   });
 });

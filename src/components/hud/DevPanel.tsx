@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useGameStore } from '@/store/useGameStore';
 import { Button, Divider, Panel } from '../ui';
 import { BotControlsPanel } from './bot/BotControlsPanel';
 import { DevConsole } from './DevConsole';
+import { useDevConsoleStore } from './devConsoleStore';
 import { SimulationTools } from './SimulationTools';
 
 /** Simulation section: owns the energy stats it reports, so they are only computed while it is open. */
@@ -44,7 +45,8 @@ export function DevPanel({ simulationOpen }: { simulationOpen: boolean }) {
   const engine = useGameStore((s) => s.engine);
   // A counter read, not a copy of the log, and only while this popover is open.
   const actionCount = useGameStore((s) => s.actionLogger?.getCount() ?? 0);
-  const [consoleOpen, setConsoleOpen] = useState(false);
+  const consoleOpen = useDevConsoleStore((s) => s.open);
+  const setConsoleOpen = useDevConsoleStore((s) => s.setOpen);
 
   const toggleConsole = () => {
     if (consoleOpen) engine?.emitSfx({ type: 'ui_back', context: 'console_close' });

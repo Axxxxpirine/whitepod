@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { GameCanvas } from '@/components/GameCanvas';
 import { GameHUD } from '@/components/GameHUD';
 import { GameMusicController } from '@/components/GameMusicController';
@@ -15,7 +15,8 @@ function App() {
   const effectiveUiScale = useGameStore((s) => s.effectiveUiScale);
 
   // Single writer of --ui-scale. useUiScale (HUD) only lowers effectiveUiScale when the window is too small.
-  useEffect(() => {
+  // A layout effect: set before the first paint, so a saved 130 % never shows at 100 % first.
+  useLayoutEffect(() => {
     document.documentElement.style.setProperty('--ui-scale', String(effectiveUiScale));
   }, [effectiveUiScale]);
 

@@ -12,6 +12,7 @@ import {
 } from '@/game/data/buildingCatalog';
 import { RESOURCE_ENTRIES } from '@/game/ui/resourcePresentation';
 import { describeSession, summarizeEngine } from '@/game/ui/sessionPresentation';
+import { resetDevConsoleForTests } from '@/components/hud/devConsoleStore';
 import { GameEngine } from '@/game/engine/GameEngine';
 import { Direction, ResourceType, TileType } from '@/game/types';
 
@@ -47,6 +48,7 @@ describe('GameHUD', () => {
   afterEach(() => vi.restoreAllMocks());
 
   beforeEach(() => {
+    resetDevConsoleForTests();
     useGameStore.setState({
       engine: null,
       simulationTime: 0,
@@ -350,11 +352,48 @@ describe('GameHUD', () => {
     expect(settings.className).toMatch(/\bz-hud\b/);
   });
 
-  it('closes a popover on a click outside the dock', () => {
+  it('keeps the dev tools open on a click outside the dock, closes them with their button or Escape', () => {
+    const gameEscape = vi.fn();
+    window.addEventListener('keydown', gameEscape);
     render(<GameHUD />);
     openDev();
     fireEvent.mouseDown(document.body);
+    expect(screen.getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.queryByRole('button', { name: 'Démarrer' })).not.toBeInTheDocument();
+    // That Escape was for the popover, not for the game's cancel stack.
+    expect(gameEscape).not.toHaveBeenCalled();
+
+    openDev();
+    fireEvent.click(screen.getByRole('button', { name: 'Outils de développement' }));
+    expect(screen.queryByRole('button', { name: 'Démarrer' })).not.toBeInTheDocument();
+    window.removeEventListener('keydown', gameEscape);
+  });
+
+  it('closes the settings menu on a click outside the dock', () => {
+    render(<GameHUD />);
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    expect(screen.getByText('Volume musique')).toBeInTheDocument();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByText('Volume musique')).not.toBeInTheDocument();
+  });
+
+  it('keeps the console history when the dev tools are closed and opened again', () => {
+    useGameStore.setState({ engine: makeEngine() });
+    render(<GameHUD />);
+    openDev();
+    fireEvent.click(screen.getByRole('button', { name: /Console/ }));
+    const input = screen.getByPlaceholderText('engine.placeResource(10, 10, 1)');
+    fireEvent.change(input, { target: { value: '40 + 2' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByText('42')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Outils de développement' }));
+    expect(screen.queryByText('42')).not.toBeInTheDocument();
+    openDev();
+    expect(screen.getByText('> 40 + 2')).toBeInTheDocument();
+    expect(screen.getByText('42')).toBeInTheDocument();
   });
 
   it('lets dev rows wrap instead of overflowing the dev panel width', () => {

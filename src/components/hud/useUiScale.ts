@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { computeEffectiveUiScale } from '@/game/ui/uiScale';
+import { settleEffectiveUiScale } from '@/game/ui/uiScale';
 import { useGameStore } from '@/store/useGameStore';
 
 export interface UiScaleOptions {
@@ -29,6 +29,10 @@ function readAppliedScale(): number {
 /**
  * Lowers the effective UI scale below the chosen one when the HUD no longer fits
  * the window. Only writes the store; `App` is the single writer of `--ui-scale`.
+ *
+ * Measured once on mount, then at most once per animation frame whatever fired
+ * (window resize, a zone resizing, zones mounting): a mutation is often seen by
+ * both observers, and each measure is a forced layout.
  */
 export function useUiScale({ observe, measure }: UiScaleOptions): void {
   const chosen = useGameStore((s) => s.uiScale);
@@ -36,9 +40,11 @@ export function useUiScale({ observe, measure }: UiScaleOptions): void {
   useEffect(() => {
     const update = () => {
       const size = measure();
+      const { effectiveUiScale, setEffectiveUiScale } = useGameStore.getState();
       const next = size
-        ? computeEffectiveUiScale({
+        ? settleEffectiveUiScale({
             chosen,
+            previous: effectiveUiScale,
             currentScale: readAppliedScale(),
             requiredWidth: size.width,
             requiredHeight: size.height,
@@ -46,7 +52,6 @@ export function useUiScale({ observe, measure }: UiScaleOptions): void {
             viewportHeight: window.innerHeight,
           })
         : chosen;
-      const { effectiveUiScale, setEffectiveUiScale } = useGameStore.getState();
       if (next !== effectiveUiScale) setEffectiveUiScale(next);
     };
 
@@ -55,7 +60,15 @@ export function useUiScale({ observe, measure }: UiScaleOptions): void {
         (el): el is Element => el !== null,
       );
     const observed = new Set<Element>();
-    const observer = new ResizeObserver(() => run());
+    let frame: number | null = null;
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        run();
+      });
+    };
+    const observer = new ResizeObserver(schedule);
     const sync = () => {
       const current = new Set(targets());
       observed.forEach((el) => {
@@ -80,13 +93,14 @@ export function useUiScale({ observe, measure }: UiScaleOptions): void {
     // Zones appear and disappear (the status panel needs an engine): a ResizeObserver cannot see
     // an element that was not there when it was set up.
     const root = targets()[0];
-    const mutations = root ? new MutationObserver(run) : null;
+    const mutations = root ? new MutationObserver(schedule) : null;
     if (root) mutations?.observe(root, { childList: true, subtree: true });
-    window.addEventListener('resize', run);
+    window.addEventListener('resize', schedule);
     return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
       observer.disconnect();
       mutations?.disconnect();
-      window.removeEventListener('resize', run);
+      window.removeEventListener('resize', schedule);
     };
   }, [chosen, observe, measure]);
 }

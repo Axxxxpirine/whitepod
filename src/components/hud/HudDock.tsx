@@ -27,14 +27,30 @@ export function HudDock() {
     setPopover(null);
   };
 
+  // The settings menu closes on a click elsewhere. The dev tools stay open while the player
+  // builds on the map (they are used alongside it): only their button or Escape closes them.
   useEffect(() => {
-    if (popover === null) return;
+    if (popover !== 'settings') return;
     const onMouseDown = (e: MouseEvent) => {
       if (dockRef.current && !dockRef.current.contains(e.target as Node)) setPopover(null);
     };
     document.addEventListener('mousedown', onMouseDown);
     return () => document.removeEventListener('mousedown', onMouseDown);
   }, [popover]);
+
+  // Escape closes the open popover first. On document, so it runs before the game's Escape
+  // (window) and keeps it from also cancelling the tool; a modal layer stops it before both.
+  useEffect(() => {
+    if (popover === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  });
 
   const devOpen = popover === 'dev';
   const toggleDev = () => (devOpen ? close() : setPopover('dev'));

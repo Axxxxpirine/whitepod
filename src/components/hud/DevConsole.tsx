@@ -2,8 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { GameEngine } from '@/game/engine/GameEngine';
 import { cn } from '@/lib/utils';
 import { Screen, TextInput } from '../ui';
-
-type Entry = { text: string; type: 'input' | 'output' | 'error' };
+import { useDevConsoleStore, type DevConsoleEntry as Entry } from './devConsoleStore';
 
 const ENTRY_TONE: Record<Entry['type'], string> = {
   input: 'text-ink',
@@ -28,17 +27,19 @@ function evaluate(engine: GameEngine | null, cmd: string): Entry[] {
 /** Engine console of the dev panel: one expression per line, evaluated with `engine` in scope. */
 export function DevConsole({ engine }: { engine: GameEngine | null }) {
   const [input, setInput] = useState('');
-  const [history, setHistory] = useState<Entry[]>([]);
+  // Kept in a store: the history outlives the dev popover being closed.
+  const history = useDevConsoleStore((s) => s.entries);
+  const append = useDevConsoleStore((s) => s.append);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const run = useCallback(
     (cmd: string) => {
-      setHistory((h) => [...h, ...evaluate(engine, cmd)]);
+      append(evaluate(engine, cmd));
       requestAnimationFrame(() => {
         scrollRef.current?.scrollTo(0, scrollRef.current.scrollHeight);
       });
     },
-    [engine],
+    [engine, append],
   );
 
   return (

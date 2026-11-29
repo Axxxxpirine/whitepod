@@ -26,7 +26,7 @@ export function GameHUD() {
   useUiScale({ observe, measure });
 
   return (
-    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-50 select-none">
+    <div ref={rootRef} className="pointer-events-none fixed inset-0 z-hud select-none">
       <IdleSummaryToast />
 
       <StatusPanel />
@@ -41,10 +41,19 @@ export function GameHUD() {
         data-hud="row"
         className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3 px-4 pb-4"
       >
-        <div data-hud="left" className="pointer-events-auto flex flex-col items-start gap-2 justify-self-start">
-          <ToolModeIndicator />
-          <CoordinatesChip />
-          <HelpCard />
+        <div className="relative justify-self-start">
+          {/* Shown only while a tool is held or the pointer is over the map: out of flow and out of
+              the fit measure, or the whole interface would rescale when the pointer enters the map. */}
+          <div
+            data-hud-transient
+            className="pointer-events-auto absolute bottom-full left-0 mb-2 flex w-max flex-col items-start gap-2"
+          >
+            <ToolModeIndicator />
+            <CoordinatesChip />
+          </div>
+          <div data-hud="left" className="pointer-events-auto flex flex-col items-start gap-2">
+            <HelpCard />
+          </div>
         </div>
 
         <div data-hud="center" className="pointer-events-auto justify-self-center">

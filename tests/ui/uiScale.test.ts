@@ -5,6 +5,7 @@ import {
   MIN_TEXT_PX,
   computeEffectiveUiScale,
   scaledTextPx,
+  settleEffectiveUiScale,
 } from '@/game/ui/uiScale';
 
 const base = {
@@ -111,5 +112,52 @@ describe('scaledTextPx', () => {
     expect(scaledTextPx(15, 1)).toBe(15);
     expect(scaledTextPx(15, 0.8)).toBe(14);
     expect(scaledTextPx(18, 0.78)).toBeCloseTo(14.04);
+  });
+});
+
+describe('settleEffectiveUiScale', () => {
+  // The HUD is 1000 px tall per unit of scale, in a 1000 px tall window.
+  const tight = (previous: number, required: number) =>
+    settleEffectiveUiScale({
+      ...base,
+      chosen: 1.3,
+      previous,
+      currentScale: previous,
+      requiredWidth: 500,
+      requiredHeight: required,
+      viewportHeight: 1000,
+    });
+
+  it('does not flip a hundredth up and down around the limit', () => {
+    // 0.89 in force, 985 px tall: the plain fit says 0.9 (0.9035)…
+    const input = { ...base, chosen: 1.3, currentScale: 0.89, requiredWidth: 500, requiredHeight: 985, viewportHeight: 1000 };
+    expect(computeEffectiveUiScale(input)).toBe(0.9);
+    // …where pixel rounding can make it 1001 px tall, back down to 0.89, and so on. Settled, it stays.
+    expect(tight(0.89, 985)).toBe(0.89);
+    expect(tight(0.9, 1001)).toBe(0.89);
+    expect(tight(0.89, 985)).toBe(0.89);
+  });
+
+  it('goes up only when the HUD fits with the margin to spare', () => {
+    // 0.89 in force, 970 px tall: at 0.9 it needs 981 px, 1.9 % under the window.
+    expect(tight(0.89, 970)).toBe(0.9);
+    // 980 px tall: 0.9 would fit (991 px), but with under 1 % to spare: no raise.
+    expect(tight(0.89, 980)).toBe(0.89);
+  });
+
+  it('only lowers when the HUD overflows at the scale in force', () => {
+    // fit floors to 0.89 (0.89999…), the HUD still fits at 0.9: keep 0.9.
+    expect(tight(0.9, 1000.0001)).toBe(0.89);
+    expect(tight(0.9, 1000)).toBe(0.9);
+  });
+
+  it('follows a lower chosen scale at once', () => {
+    expect(
+      settleEffectiveUiScale({ ...base, chosen: 0.9, previous: 1.3, currentScale: 1.3, requiredHeight: 100 }),
+    ).toBe(0.9);
+  });
+
+  it('recovers the chosen scale when the window grows', () => {
+    expect(tight(0.85, 400)).toBe(1.3);
   });
 });

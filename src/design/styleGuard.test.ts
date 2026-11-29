@@ -14,6 +14,8 @@ const LEGACY_CLASS_TOKEN = new RegExp(
 );
 /** Tailwind's built-in sizes are not floored at 14 px: use the `text-<name>` type tokens. */
 const BUILTIN_TEXT_SIZE_TOKEN = /^text-(?:xs|sm|base|lg|xl|\d+xl)$/;
+/** Stacking goes through the layer utilities (`z-hud`, `z-screen`, `z-dialog`), never a raw number. */
+const RAW_Z_INDEX_TOKEN = /^z-(?:\d+|\[[^\]]*\])$/;
 /** Raw colours inside Tailwind arbitrary values (`shadow-[...rgba(...)...]`): move them to a token. */
 const RAW_COLOR_IN_ARBITRARY = /\[[^\]]*(?:rgba?\(|hsla?\(|#[0-9A-Fa-f]{3,8}\b)[^\]]*\]/;
 
@@ -52,6 +54,7 @@ const tokensOf = (strings: string[]) => strings.flatMap((str) => str.split(/\s+/
 
 export const hasLegacyClass = (text: string) => tokensOf(classStrings(text)).some((t) => LEGACY_CLASS_TOKEN.test(t));
 export const hasBuiltinTextSize = (text: string) => tokensOf(classStrings(text)).some((t) => BUILTIN_TEXT_SIZE_TOKEN.test(t));
+export const hasRawZIndex = (text: string) => tokensOf(classStrings(text)).some((t) => RAW_Z_INDEX_TOKEN.test(t));
 export const hasRawColorInArbitrary = (text: string) => classStrings(text).some((str) => RAW_COLOR_IN_ARBITRARY.test(str));
 
 const FORBIDDEN: RegExp[] = [
@@ -123,6 +126,10 @@ describe('style guard', () => {
     expect(allComponentFiles().filter((f) => hasRawColorInArbitrary(source(f)))).toEqual([]);
   });
 
+  it('no component or primitive sets a raw z-index (layer utilities only)', () => {
+    expect(allComponentFiles().filter((f) => hasRawZIndex(source(f)))).toEqual([]);
+  });
+
   it('the legacy allowlist is empty (every file is migrated)', () => {
     expect(LEGACY_ALLOWLIST).toEqual([]);
   });
@@ -155,6 +162,11 @@ describe('guard matchers', () => {
   it('flags built-in text sizes but not the type tokens', () => {
     for (const v of ['text-sm', 'md:text-xs', 'text-2xl', 'text-base']) expect(hasBuiltinTextSize(cls(v)), v).toBe(true);
     for (const v of ['text-small', 'text-body', 'text-data-xl', 'text-ink', 'text-tip-title']) expect(hasBuiltinTextSize(cls(v)), v).toBe(false);
+  });
+
+  it('flags raw z-index classes but not the layer utilities', () => {
+    for (const v of ['z-50', 'z-10', 'md:z-0', '-z-10', 'z-[60]', 'hover:z-[var(--x)]']) expect(hasRawZIndex(cls(v)), v).toBe(true);
+    for (const v of ['z-hud', 'z-screen', 'z-dialog', 'size-10', 'gap-z']) expect(hasRawZIndex(cls(v)), v).toBe(false);
   });
 
   it('flags raw colours only inside class strings', () => {

@@ -703,7 +703,7 @@ export function GameCanvas() {
     <>
       <div ref={containerRef} className={`w-full h-full ${CURSOR_CLASS[selectedToolKind]}`} />
       {saveFailed && (
-        <p role="alert" className="absolute inset-x-0 top-0 z-50 mx-auto w-fit border border-amber bg-console px-3 py-2 text-small text-ink">
+        <p role="alert" className="absolute inset-x-0 top-0 z-hud mx-auto w-fit border border-amber bg-console px-3 py-2 text-small text-ink">
           Sauvegarde indisponible. Gardez cet onglet ouvert pour conserver votre progression.
         </p>
       )}

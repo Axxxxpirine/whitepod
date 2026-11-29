@@ -12,6 +12,12 @@ export function scaledTextPx(px: number, scale: number): number {
   return Math.max(MIN_TEXT_PX, px * scale);
 }
 
+/**
+ * Room the HUD must have before the scale goes back up: without it, a HUD
+ * right at the limit flips a hundredth up and down as it is measured again.
+ */
+export const RAISE_MARGIN = 0.01;
+
 export interface EffectiveUiScaleInput {
   /** Scale chosen by the player. */
   readonly chosen: number;
@@ -45,4 +51,35 @@ export function computeEffectiveUiScale(input: EffectiveUiScaleInput): number {
     (currentScale * viewportHeight) / requiredHeight,
   );
   return Math.min(chosen, Math.max(MIN_EFFECTIVE_SCALE, floorToHundredth(fitting)));
+}
+
+export interface SettleUiScaleInput extends EffectiveUiScaleInput {
+  /** Effective scale in force now. */
+  readonly previous: number;
+}
+
+/**
+ * `computeEffectiveUiScale` with hysteresis around `previous`: it only goes
+ * down when the HUD overflows the viewport at `previous`, and only goes up as
+ * far as the HUD fits with RAISE_MARGIN to spare. A lower chosen scale is
+ * followed at once.
+ */
+export function settleEffectiveUiScale(input: SettleUiScaleInput): number {
+  const { previous, chosen, currentScale, requiredWidth, requiredHeight, viewportWidth, viewportHeight } = input;
+  const fit = computeEffectiveUiScale(input);
+  if (previous > chosen || !Number.isFinite(previous) || previous <= 0) return fit;
+  if (fit < previous) {
+    const atPrevious = previous / currentScale;
+    const overflows = requiredWidth * atPrevious > viewportWidth || requiredHeight * atPrevious > viewportHeight;
+    return overflows ? fit : previous;
+  }
+  if (fit > previous) {
+    const roomy = computeEffectiveUiScale({
+      ...input,
+      viewportWidth: viewportWidth * (1 - RAISE_MARGIN),
+      viewportHeight: viewportHeight * (1 - RAISE_MARGIN),
+    });
+    return Math.max(previous, roomy);
+  }
+  return previous;
 }

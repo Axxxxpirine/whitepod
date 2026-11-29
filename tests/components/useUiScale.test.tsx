@@ -4,6 +4,16 @@ import { useUiScale } from '@/components/hud/useUiScale';
 import { useGameStore } from '@/store/useGameStore';
 
 let resizeCallbacks: Array<() => void> = [];
+let frames: FrameRequestCallback[] = [];
+
+/** Runs the animation frames the hook asked for (it measures in them). */
+function flushFrames() {
+  act(() => {
+    const due = frames;
+    frames = [];
+    due.forEach((cb) => cb(0));
+  });
+}
 
 function setViewport(width: number, height: number) {
   vi.stubGlobal('innerWidth', width);
@@ -21,6 +31,9 @@ function applyScaleLikeApp() {
 describe('useUiScale', () => {
   beforeEach(() => {
     resizeCallbacks = [];
+    frames = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -56,6 +69,7 @@ describe('useUiScale', () => {
 
     applyScaleLikeApp();
     act(() => window.dispatchEvent(new Event('resize')));
+    flushFrames();
     const reduced = useGameStore.getState().effectiveUiScale;
     expect(reduced).toBeLessThan(1.3);
 
@@ -63,6 +77,7 @@ describe('useUiScale', () => {
     setViewport(2560, 1440);
     applyScaleLikeApp();
     act(() => window.dispatchEvent(new Event('resize')));
+    flushFrames();
     expect(useGameStore.getState().effectiveUiScale).toBe(1.3);
     expect(resizeCallbacks.length).toBeGreaterThan(0);
   });
@@ -78,6 +93,7 @@ describe('useUiScale', () => {
     for (let i = 0; i < 4; i += 1) {
       applyScaleLikeApp();
       act(() => window.dispatchEvent(new Event('resize')));
+      flushFrames();
       values.push(useGameStore.getState().effectiveUiScale);
     }
     expect(new Set(values.slice(1)).size).toBe(1);
@@ -118,11 +134,64 @@ describe('useUiScale', () => {
     // A zone grows: the observer fires and the scale follows.
     required = 1250;
     act(() => callbacks[callbacks.length - 1]());
+    flushFrames();
     expect(useGameStore.getState().effectiveUiScale).toBe(0.8);
 
     // A zone mounted later is picked up on the next update.
     zones = [root, zoneA, zoneB];
     act(() => callbacks[callbacks.length - 1]());
+    flushFrames();
     expect(observed).toContain(zoneB);
+  });
+
+  it('measures once per frame, however many triggers fire before it', () => {
+    let mutationCallback: (() => void) | null = null;
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(cb: () => void) {
+          mutationCallback = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const root = document.createElement('div');
+    const measure = vi.fn(() => ({ width: 500, height: 100 }));
+    setViewport(1000, 768);
+    renderHook(() => useUiScale({ observe: () => [root], measure }));
+    expect(measure).toHaveBeenCalledTimes(1);
+
+    // A zone mounting is seen by the MutationObserver and the ResizeObserver, in the same frame as a resize.
+    act(() => {
+      mutationCallback!();
+      resizeCallbacks[resizeCallbacks.length - 1]();
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(measure).toHaveBeenCalledTimes(1);
+    expect(frames).toHaveLength(1);
+    flushFrames();
+    expect(measure).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not flip a hundredth up and down when the HUD sits right at the limit', () => {
+    // 1000 px tall per unit of scale at 0.9 in a 1000 px window, but pixel rounding makes it
+    // 1001 px at 0.9 and 985 px at 0.89: without hysteresis 0.89 → 0.9 → 0.89 → …
+    useGameStore.setState({ uiScale: 1.3, effectiveUiScale: 0.89 });
+    document.documentElement.style.setProperty('--ui-scale', '0.89');
+    const measure = () => {
+      const s = Number.parseFloat(document.documentElement.style.getPropertyValue('--ui-scale'));
+      return { width: 500, height: s >= 0.9 ? 1001 : 985 };
+    };
+    setViewport(1000, 1000);
+    renderHook(() => useUiScale({ observe: { current: null }, measure }));
+    const values: number[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      applyScaleLikeApp();
+      act(() => window.dispatchEvent(new Event('resize')));
+      flushFrames();
+      values.push(useGameStore.getState().effectiveUiScale);
+    }
+    expect(values).toEqual([0.89, 0.89, 0.89, 0.89]);
   });
 });
