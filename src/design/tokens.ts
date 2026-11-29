@@ -12,14 +12,47 @@ export const DESIGN_TOKENS = {
     surface: hex('#14171C'),
     surface2: hex('#1C2027'),
     border: hex('#2A3038'),
-    ink: hex('#E8E6DF'),
-    inkMuted: hex('#8A8F98'),
+    ink: hex('#E9E4D4'),
+    inkMuted: hex('#9C9786'),
+    // Mission Console roles (DESIGN.md). Legacy keys above go away in the cleanup task.
+    console: hex('#1E1D1A'),
+    consoleRaised: hex('#2A2925'),
+    screen: hex('#0B0F0C'),
+    line: hex('#3B3934'),
+    inkFaint: hex('#6A665B'),
+    phosphor: hex('#8DFFB0'),
+    phosphorDim: hex('#4CBF73'),
+    amber: hex('#FFB547'),
+    red: hex('#FF5D4D'),
     accent: hex('#6EE7FF'),
     accentWarm: hex('#F2B36B'),
     ok: hex('#5EE2A0'),
     error: hex('#FF6B6B'),
     gridTile: hex('#181A1F'),
     gridLine: hex('#2A3038'),
+  },
+  // px at 100 % UI scale. CSS side: --text-<name>: max(14px, <px/16>rem), so the floor holds at any scale.
+  type: {
+    kicker: { px: 14, family: 'sans' },
+    caption: { px: 15, family: 'sans' },
+    small: { px: 16, family: 'sans' },
+    body: { px: 18, family: 'sans' },
+    data: { px: 21, family: 'mono' },
+    tipTitle: { px: 23, family: 'mono' },
+    title: { px: 26, family: 'mono' },
+    dataXl: { px: 28, family: 'mono' },
+  } satisfies Record<string, { px: number; family: 'mono' | 'sans' }>,
+  uiScale: { min: 0.8, max: 1.3, step: 0.1, default: 1 },
+  // Shared by the Pixi world layer (belts, cables, shadows).
+  world: {
+    shadow: { dx: 3, dy: 5, blur: 4, alpha: 0.55 },
+    beltBed: hex('#121210'),
+    beltRail: hex('#3B3933'),
+    beltRailHighlight: hex('#6B675D'),
+    beltFastTrim: hex('#8D877A'),
+    cableSheath: hex('#161614'),
+    plugBody: hex('#4A473F'),
+    labelZoomMin: 0.75,
   },
   radius: { none: 0, sm: 2, md: 4, pill: 9999 },
   spacing: [2, 4, 8, 12, 16, 24, 32, 48, 64] as const,
@@ -40,3 +73,21 @@ export const PIXI = Object.fromEntries(
     ([k, v]) => [k, v.pixi],
   ),
 ) as Record<ColorKey, number>;
+
+type WorldColorKey =
+  | 'beltBed'
+  | 'beltRail'
+  | 'beltRailHighlight'
+  | 'beltFastTrim'
+  | 'cableSheath'
+  | 'plugBody';
+
+export const PIXI_WORLD = {
+  ...(Object.fromEntries(
+    (['beltBed', 'beltRail', 'beltRailHighlight', 'beltFastTrim', 'cableSheath', 'plugBody'] as const).map(
+      (k) => [k, DESIGN_TOKENS.world[k].pixi],
+    ),
+  ) as Record<WorldColorKey, number>),
+  shadow: DESIGN_TOKENS.world.shadow,
+  labelZoomMin: DESIGN_TOKENS.world.labelZoomMin,
+};

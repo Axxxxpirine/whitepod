@@ -36,3 +36,29 @@ describe('design tokens sync', () => {
     }
   });
 });
+
+describe('type scale', () => {
+  it('every type token is at least 14 px', () => {
+    for (const [key, t] of Object.entries(DESIGN_TOKENS.type)) {
+      expect(t.px, `${key} below the 14 px floor`).toBeGreaterThanOrEqual(14);
+    }
+  });
+
+  it('every type token has a floored CSS variable', () => {
+    for (const [key, t] of Object.entries(DESIGN_TOKENS.type)) {
+      const varName = `--text-${cssVarFor(key)}`;
+      const re = new RegExp(`${varName}\\s*:\\s*max\\(14px,\\s*([\\d.]+)rem\\)`);
+      const match = cssSource.match(re);
+      expect(match, `missing floored ${varName} in src/index.css`).not.toBeNull();
+      expect(Number(match![1]) * 16, `${varName} does not match ${t.px}px`).toBe(t.px);
+    }
+  });
+});
+
+describe('ui scale', () => {
+  it('ui scale bounds', () => {
+    expect(DESIGN_TOKENS.uiScale.min).toBe(0.8);
+    expect(DESIGN_TOKENS.uiScale.max).toBe(1.3);
+    expect(DESIGN_TOKENS.uiScale.default).toBe(1);
+  });
+});

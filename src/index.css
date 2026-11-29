@@ -5,8 +5,8 @@
   --color-surface:         #14171C;
   --color-surface-2:       #1C2027;
   --color-border:          #2A3038;
-  --color-ink:             #E8E6DF;
-  --color-ink-muted:       #8A8F98;
+  --color-ink:             #E9E4D4;
+  --color-ink-muted:       #9C9786;
   --color-accent:          #6EE7FF;
   --color-accent-warm:     #F2B36B;
   --color-ok:              #5EE2A0;
@@ -14,10 +14,31 @@
   --color-grid-tile:       #181A1F;
   --color-grid-line:       #2A3038;
 
+  /* Mission Console roles (DESIGN.md). Legacy colours above go away in the cleanup task. */
+  --color-console:         #1E1D1A;
+  --color-console-raised:  #2A2925;
+  --color-screen:          #0B0F0C;
+  --color-line:            #3B3934;
+  --color-ink-faint:       #6A665B;
+  --color-phosphor:        #8DFFB0;
+  --color-phosphor-dim:    #4CBF73;
+  --color-amber:           #FFB547;
+  --color-red:             #FF5D4D;
+
+  /* Type scale: never below 14px, whatever the UI scale (rem follows --ui-scale). */
+  --text-kicker:    max(14px, 0.875rem);
+  --text-caption:   max(14px, 0.9375rem);
+  --text-small:     max(14px, 1rem);
+  --text-body:      max(14px, 1.125rem);
+  --text-data:      max(14px, 1.3125rem);
+  --text-tip-title: max(14px, 1.4375rem);
+  --text-title:     max(14px, 1.625rem);
+  --text-data-xl:   max(14px, 1.75rem);
+
   --font-serif: "Newsreader", ui-serif, Georgia, serif;
-  --font-sans:  "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:  "IBM Plex Sans Condensed", ui-sans-serif, system-ui, sans-serif;
   --font-label: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-mono:  "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono:  "Share Tech Mono", ui-monospace, SFMono-Regular, monospace;
 
   --radius-none: 0px;
   --radius-sm:   2px;
@@ -37,9 +58,9 @@
 }
 
 @layer base {
-  /* 16px root: DESIGN.md counts its type scale and its 4px spacing unit in rem at 16px. */
+  /* 16px root x UI scale: DESIGN.md counts its type scale and its 4px spacing unit in rem. */
   html {
-    font-size: 16px;
+    font-size: calc(16px * var(--ui-scale, 1));
   }
 
   html,
@@ -53,7 +74,10 @@
 
   /* `body` of the type scale. */
   body {
-    font-size: 14px;
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    color: var(--color-ink);
+    background: var(--color-bg);
   }
 
   h1,
