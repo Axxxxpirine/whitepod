@@ -69,7 +69,7 @@ export const DESIGN_TOKENS = {
     statusPanel: 23.75,
     goal: 22.75,
     inspector: 21.5,
-    help: 18.75,
+    help: 15.5,
     dev: 18.75,
     tooltip: 21,
     // Side of a build-bar slot (a square, so it is `size-slot`, not a panel width).

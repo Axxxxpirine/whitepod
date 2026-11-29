@@ -39,7 +39,7 @@ export function GameHUD() {
       {/* No z-hud here: the inspector must stay the only z-hud element above this row. */}
       <div
         data-hud="row"
-        className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-4 px-4 pb-4"
+        className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3 px-4 pb-4"
       >
         <div data-hud="left" className="pointer-events-auto flex flex-col items-start gap-2 justify-self-start">
           <ToolModeIndicator />

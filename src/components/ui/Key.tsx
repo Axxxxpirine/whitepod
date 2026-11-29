@@ -6,7 +6,7 @@ export function Key({ className, children, ...rest }: HTMLAttributes<HTMLElement
   return (
     <kbd
       className={cn(
-        'inline-flex min-w-6 items-center justify-center rounded-sm bg-console-raised px-1.5 font-mono text-kicker text-ink shadow-raised',
+        'inline-flex min-w-6 shrink-0 items-center whitespace-nowrap justify-center rounded-sm bg-console-raised px-1.5 font-mono text-kicker text-ink shadow-raised',
         className,
       )}
       {...rest}
