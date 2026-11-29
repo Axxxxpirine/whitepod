@@ -3,6 +3,7 @@ import { TILE_SIZE } from '../../constants';
 import type { BeltTier } from '../../types';
 import { PIXI_WORLD } from '@/design/tokens';
 import { ROLLER_FRAMES, ROLLER_PITCH } from './beltRollers';
+import { CABLE_SHEATH_WIDTH } from './cableGeometry';
 import { WORLD_SHADOW_COLOR, shadowRampLayers } from './shadow';
 
 /**
@@ -30,8 +31,14 @@ export interface WorldTextures {
   readonly beltEnd: Readonly<Record<BeltTier, Texture>>;
   /** Soft black silhouettes of the pieces, for the shadow layer (see `applyWorldShadow`). */
   readonly beltShadow: Readonly<Record<BeltPieceShape, Texture>>;
-  /** Energy cable plug (Task 16 lays it at both ends of a cable). */
+  /** Energy cable plug, laid at both ends of a cable along its axis. */
   readonly plug: Texture;
+  /**
+   * Soft silhouette of a length of cable, for the shadow layer: the cable's
+   * axis runs along x through the middle, the texture is uniform along it, so
+   * it stretches to any cable length.
+   */
+  readonly cableShadow: Texture;
   destroy(): void;
 }
 
@@ -58,7 +65,9 @@ const CORNER_OUTER = BAND_BOTTOM;
 /** A whole number of rollers per corner, so the roller phase carries on into the next straight piece. */
 const CORNER_ROLLERS = 3;
 const QUARTER = Math.PI / 2;
-const PLUG_SIZE = 12 * U;
+export const PLUG_SIZE = 12 * U;
+/** Height of the cable shadow strip: the sheath plus its soft edge on both sides. */
+export const CABLE_SHADOW_HEIGHT = CABLE_SHEATH_WIDTH + 2 * PIXI_WORLD.shadow.blur;
 
 /** Mixes two colours, `t` of `a` and the rest of `b`. */
 function mix(a: number, b: number, t: number): number {
@@ -199,6 +208,14 @@ function drawCornerShadow(g: Graphics): void {
   }
 }
 
+function drawCableShadow(g: Graphics): void {
+  const middle = CABLE_SHADOW_HEIGHT / 2;
+  for (const { spread, alpha } of shadowRampLayers()) {
+    const half = CABLE_SHEATH_WIDTH / 2 + spread;
+    g.rect(0, middle - half, TILE_SIZE, 2 * half).fill({ color: WORLD_SHADOW_COLOR, alpha });
+  }
+}
+
 function drawPlug(g: Graphics): void {
   const inset = 1 * U;
   g.roundRect(inset, 2 * U, PLUG_SIZE - 2 * inset, 8 * U, 2 * U).fill(W.plugBody);
@@ -232,6 +249,7 @@ export function assembleWorldTextures(bake: BakeTexture): WorldTextures {
     >,
     beltShadow: { straight: make(drawStraightShadow), corner: make(drawCornerShadow) },
     plug: make(drawPlug, PLUG_SIZE, PLUG_SIZE),
+    cableShadow: make(drawCableShadow, TILE_SIZE, CABLE_SHADOW_HEIGHT),
     destroy() {
       for (const texture of all) texture.destroy(true);
       all.length = 0;

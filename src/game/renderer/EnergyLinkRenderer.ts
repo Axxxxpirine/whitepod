@@ -3,8 +3,20 @@ import { createWorldLayer } from './worldLayer';
 import { TILE_SIZE } from '../constants';
 import { getBuildingType } from '../data/buildingCatalog';
 import type { GameEngine } from '../engine/GameEngine';
-import type { Building, EnergyNetworkStats } from '../types';
-import { PIXI } from '@/design/tokens';
+import type { EnergyNetworkStats } from '../types';
+import {
+  CABLE_SHEATH_WIDTH,
+  cableEndpoints,
+  footprintCenter,
+  footprintEdgeToward,
+  offsetParallelCables,
+  type EnergyLinkSegment,
+} from './world/cableGeometry';
+import { applyWorldShadow } from './world/shadow';
+import { CABLE_SHADOW_HEIGHT, PLUG_SIZE, type WorldTextures } from './world/worldTextures';
+import { PIXI, PIXI_WORLD } from '@/design/tokens';
+
+export type { EnergyLinkSegment } from './world/cableGeometry';
 
 interface LinkPreviewState {
   readonly mode: EnergyLinkMode;
@@ -12,27 +24,22 @@ interface LinkPreviewState {
   readonly mouseWorldPos: { x: number; y: number } | null;
 }
 
+export interface EnergyLinkRendererOptions {
+  /** World textures baked once by the canvas (plug, cable shadow). */
+  readonly textures: WorldTextures;
+}
+
 export type EnergyLinkMode = 'normal' | 'energy_link';
 
+/** The cable's 1 px highlight: quiet at rest, lit in the link tool. */
 export interface EnergyLinkStyle {
   readonly color: number;
   readonly width: number;
   readonly alpha: number;
 }
 
-export interface EnergyLinkSegment {
-  readonly fromId: number;
-  readonly toId: number;
-  readonly fromCenter: { readonly x: number; readonly y: number };
-  readonly toCenter: { readonly x: number; readonly y: number };
-}
-
-interface DirectedEnergyLinkSegment {
-  readonly fromId: number;
-  readonly toId: number;
-  readonly fromCenter: { readonly x: number; readonly y: number };
-  readonly toCenter: { readonly x: number; readonly y: number };
-}
+/** A link oriented the way its energy flows: from `fromId` to `toId`. */
+type DirectedEnergyLinkSegment = EnergyLinkSegment;
 
 interface EnergyFlowComponent {
   readonly id: number;
@@ -47,25 +54,26 @@ interface EnergyFlowComponent {
 export type EnergyFlowPhase = 'inactive' | 'serving' | 'discharging' | 'surplus';
 
 const LINK_TRANSITION_MS = 200;
-const NORMAL_DASH_LENGTH = 8;
-const NORMAL_DASH_GAP = 8;
+const PREVIEW_DASH_LENGTH = 8;
+const PREVIEW_DASH_GAP = 8;
 const FLOW_DOT_SPACING = 18;
 const FLOW_DOT_RADIUS = 1.65;
 const FLOW_DOT_SPEED = 0.06; // px/ms
+const NO_TINT = 0xffffff;
 
 export function getEnergyLinkStyle(mode: EnergyLinkMode): EnergyLinkStyle {
   if (mode === 'energy_link') {
+    // The link tool lights every cable up; the pulse runs over it in full phosphor.
     return {
-      color: PIXI.accent,
+      color: PIXI.phosphorDim,
       width: 2,
       alpha: 0.95,
     };
   }
 
-  // At rest the network stays readable without competing with the belts: the
-  // cyan of energy lines (DESIGN.md), as a faint hairline.
+  // At rest a cable is a dark sheath on the ground: its highlight only catches the light.
   return {
-    color: PIXI.accent,
+    color: PIXI_WORLD.beltRailHighlight,
     width: 1,
     alpha: 0.35,
   };
@@ -100,45 +108,32 @@ export function classifyEnergyFlowPhase(
   return 'serving';
 }
 
+/**
+ * One segment per link of the map, from plug to plug: each end on its
+ * building's footprint edge, along the line between the centres.
+ */
 export function collectEnergyLinkSegments(engine: GameEngine): EnergyLinkSegment[] {
   const segments: EnergyLinkSegment[] = [];
   const drawnEdges = new Set<string>();
+  const buildings = engine.getBuildings();
 
-  for (const buildingId of engine.getBuildings().keys()) {
-    const from = engine.getBuildings().get(buildingId);
-    if (!from) continue;
-    const fromCenter = getBuildingCenter(from);
-    if (!fromCenter) continue;
+  for (const [buildingId, from] of buildings) {
+    if (!getBuildingType(from.typeId)) continue;
 
     for (const neighborId of engine.getEnergyLinkedBuildings(buildingId)) {
       const edgeKey = buildingId < neighborId ? `${buildingId}:${neighborId}` : `${neighborId}:${buildingId}`;
       if (drawnEdges.has(edgeKey)) continue;
       drawnEdges.add(edgeKey);
 
-      const to = engine.getBuildings().get(neighborId);
-      if (!to) continue;
-      const toCenter = getBuildingCenter(to);
-      if (!toCenter) continue;
+      const to = buildings.get(neighborId);
+      if (!to || !getBuildingType(to.typeId)) continue;
 
-      segments.push({
-        fromId: buildingId,
-        toId: neighborId,
-        fromCenter,
-        toCenter,
-      });
+      const { a, b } = cableEndpoints(from, to);
+      segments.push({ fromId: buildingId, toId: neighborId, fromPoint: a, toPoint: b });
     }
   }
 
   return segments;
-}
-
-function getBuildingCenter(building: Building): { x: number; y: number } | null {
-  const type = getBuildingType(building.typeId);
-  if (!type) return null;
-  return {
-    x: (building.origin.x + type.footprint.w / 2) * TILE_SIZE,
-    y: (building.origin.y + type.footprint.h / 2) * TILE_SIZE,
-  };
 }
 
 function isConsumer(engine: GameEngine, buildingId: number): boolean {
@@ -207,8 +202,8 @@ function orientEnergyLinkSegmentsTowardsTargets(
       return {
         fromId: segment.fromId,
         toId: segment.toId,
-        fromCenter: segment.fromCenter,
-        toCenter: segment.toCenter,
+        fromPoint: segment.fromPoint,
+        toPoint: segment.toPoint,
       };
     }
 
@@ -216,8 +211,8 @@ function orientEnergyLinkSegmentsTowardsTargets(
       return {
         fromId: segment.toId,
         toId: segment.fromId,
-        fromCenter: segment.toCenter,
-        toCenter: segment.fromCenter,
+        fromPoint: segment.toPoint,
+        toPoint: segment.fromPoint,
       };
     }
 
@@ -225,16 +220,16 @@ function orientEnergyLinkSegmentsTowardsTargets(
       return {
         fromId: segment.fromId,
         toId: segment.toId,
-        fromCenter: segment.fromCenter,
-        toCenter: segment.toCenter,
+        fromPoint: segment.fromPoint,
+        toPoint: segment.toPoint,
       };
     }
 
     return {
       fromId: segment.toId,
       toId: segment.fromId,
-      fromCenter: segment.toCenter,
-      toCenter: segment.fromCenter,
+      fromPoint: segment.toPoint,
+      toPoint: segment.fromPoint,
     };
   });
 }
@@ -330,33 +325,65 @@ function buildFlowComponents(engine: GameEngine, segments: readonly EnergyLinkSe
   return components;
 }
 
+/**
+ * Energy links as cables lying on the ground, under buildings and belts: a
+ * dark sheath with a 1 px highlight and its soft shadow, a plug at each end
+ * on the footprint edge, and in the link tool a phosphor pulse travelling the
+ * way the energy flows.
+ *
+ * - Sheaths, shadows and plugs (`sheath`, `shadow`, `plugs`) are laid once for
+ *   the whole map and again only when links or buildings change.
+ * - Highlights and pulse dots (`graphics`) are still at rest too (redrawn on
+ *   the same change), and drawn every frame in the link tool, in one Graphics.
+ * - The pending link preview follows the pointer in `previewLayer`, which the
+ *   canvas mounts over the buildings.
+ */
 export class EnergyLinkRenderer {
   private readonly container: Container;
+  /** Over the buildings: the link being drawn from its source to the pointer. */
+  readonly previewLayer: Container;
+  private readonly shadow: Graphics;
+  private readonly sheath: Graphics;
   private readonly graphics: Graphics;
+  private readonly plugs: Graphics;
+  private readonly preview: Graphics;
+  private readonly textures: WorldTextures;
   private readonly engine: GameEngine;
   private readonly getState: () => LinkPreviewState;
   private readonly unsubscribeEngine: () => void;
   private linkSegments: EnergyLinkSegment[] = [];
   private flowComponents: EnergyFlowComponent[] = [];
   private worldDirty = true;
+  /** Links and buildings the laid cables were worked out from. */
+  private cableKey: string | null = null;
   private currentMode: EnergyLinkMode;
   private fromStyle: EnergyLinkStyle;
   private toStyle: EnergyLinkStyle;
   private transitionStartedAt: number | null = null;
-  /** What the dashes drawn at rest depend on; null while the layer is animated. */
+  /** What the highlights drawn at rest depend on; null while the layer is animated. */
   private lastRestKey: string | null = null;
   // Test-observable metric: how many animated dots were rendered in last frame.
   private flowDotCountLastFrame = 0;
   private flowDotCountToConsumersLastFrame = 0;
   private flowDotCountToBatteriesLastFrame = 0;
 
-  constructor(app: Application, engine: GameEngine, getState: () => LinkPreviewState) {
+  constructor(app: Application, engine: GameEngine, getState: () => LinkPreviewState, options: EnergyLinkRendererOptions) {
     this.engine = engine;
     this.getState = getState;
+    this.textures = options.textures;
     this.container = createWorldLayer();
+    const shadowLayer = new Container();
+    applyWorldShadow(shadowLayer);
+    this.shadow = new Graphics();
+    shadowLayer.addChild(this.shadow);
+    this.sheath = new Graphics();
     this.graphics = new Graphics();
-    this.container.addChild(this.graphics);
+    this.plugs = new Graphics();
+    this.container.addChild(shadowLayer, this.sheath, this.graphics, this.plugs);
     app.stage.addChild(this.container);
+    this.previewLayer = createWorldLayer();
+    this.preview = new Graphics();
+    this.previewLayer.addChild(this.preview);
     this.currentMode = getState().mode;
     this.fromStyle = getEnergyLinkStyle(this.currentMode);
     this.toStyle = this.fromStyle;
@@ -367,9 +394,11 @@ export class EnergyLinkRenderer {
 
   render(): void {
     const { viewport } = this.engine;
-    this.container.x = -viewport.centerX * viewport.zoom + viewport.screenWidth / 2;
-    this.container.y = -viewport.centerY * viewport.zoom + viewport.screenHeight / 2;
-    this.container.scale.set(viewport.zoom);
+    for (const layer of [this.container, this.previewLayer]) {
+      layer.x = -viewport.centerX * viewport.zoom + viewport.screenWidth / 2;
+      layer.y = -viewport.centerY * viewport.zoom + viewport.screenHeight / 2;
+      layer.scale.set(viewport.zoom);
+    }
 
     const now = performance.now();
     const previewState = this.getState();
@@ -377,23 +406,31 @@ export class EnergyLinkRenderer {
     const style = this.getCurrentStyle(now);
     const visibleRange = this.engine.getVisibleTiles();
 
-    // Outside the link tool the dashes are still: every link of the map is
+    // Outside the link tool the cables are still: every cable of the map is
     // drawn once, on screen or not, and redrawn only when a link or a building
     // changes, not on every frame, simulation beat or camera move.
     const atRest =
       this.currentMode === 'normal' && this.transitionStartedAt === null && previewState.pendingSourceId === null;
-    const restKey = atRest ? `${this.engine.energyNetwork.version}:${this.engine.buildings.revision}` : null;
+    const restKey = atRest ? this.currentCableKey() : null;
     if (restKey !== null && restKey === this.lastRestKey) return;
     this.lastRestKey = restKey;
 
     this.graphics.clear();
+    this.preview.clear();
     this.flowDotCountLastFrame = 0;
     this.flowDotCountToConsumersLastFrame = 0;
     this.flowDotCountToBatteriesLastFrame = 0;
 
     if (this.worldDirty) {
-      this.linkSegments = collectEnergyLinkSegments(this.engine);
-      this.flowComponents = buildFlowComponents(this.engine, this.linkSegments);
+      // The simulation notifies the world on every beat: lay the cables again
+      // only when the links or the buildings did change.
+      const cableKey = this.currentCableKey();
+      if (cableKey !== this.cableKey) {
+        this.linkSegments = offsetParallelCables(collectEnergyLinkSegments(this.engine));
+        this.flowComponents = buildFlowComponents(this.engine, this.linkSegments);
+        this.layCables();
+        this.cableKey = cableKey;
+      }
       this.worldDirty = false;
     }
 
@@ -402,29 +439,13 @@ export class EnergyLinkRenderer {
     const wx1 = (visibleRange.x1 + 1) * TILE_SIZE;
     const wy1 = (visibleRange.y1 + 1) * TILE_SIZE;
 
-    let dashed = false;
+    // The highlight of every cable in one stroke, on the lit side of the sheath.
+    let traced = false;
     for (const segment of this.linkSegments) {
-      const fv =
-        segment.fromCenter.x >= wx0 &&
-        segment.fromCenter.x <= wx1 &&
-        segment.fromCenter.y >= wy0 &&
-        segment.fromCenter.y <= wy1;
-      const tv =
-        segment.toCenter.x >= wx0 &&
-        segment.toCenter.x <= wx1 &&
-        segment.toCenter.y >= wy0 &&
-        segment.toCenter.y <= wy1;
-      if (!atRest && !fv && !tv) continue;
-
-      if (this.currentMode === 'energy_link') {
-        this.drawSolidLine(segment.fromCenter.x, segment.fromCenter.y, segment.toCenter.x, segment.toCenter.y, style);
-      } else {
-        this.traceDashedLine(segment.fromCenter.x, segment.fromCenter.y, segment.toCenter.x, segment.toCenter.y);
-        dashed = true;
-      }
+      if (!atRest && !segmentMeetsBox(segment, wx0, wy0, wx1, wy1)) continue;
+      traced = this.traceHighlight(segment, style.width) || traced;
     }
-    // One stroke for every dash of every link, instead of one per dash.
-    if (dashed) this.graphics.stroke(style);
+    if (traced) this.graphics.stroke({ color: style.color, width: style.width, alpha: style.alpha, cap: 'round' });
 
     if (this.currentMode === 'energy_link') {
       this.drawFlowByComponent(style, now, wx0, wy0, wx1, wy1);
@@ -433,11 +454,9 @@ export class EnergyLinkRenderer {
     if (previewState.pendingSourceId !== null && previewState.mouseWorldPos !== null) {
       const src = this.engine.getBuildings().get(previewState.pendingSourceId);
       if (src) {
-        const srcCenter = getBuildingCenter(src);
-        if (srcCenter) {
-          this.traceDashedLine(srcCenter.x, srcCenter.y, previewState.mouseWorldPos.x, previewState.mouseWorldPos.y);
-          this.graphics.stroke({ color: PIXI.accent, width: 2, alpha: 0.55 });
-        }
+        const start = footprintEdgeToward(src, previewState.mouseWorldPos);
+        this.traceDashedLine(start.x, start.y, previewState.mouseWorldPos.x, previewState.mouseWorldPos.y);
+        this.preview.stroke({ color: PIXI.phosphor, width: 2, alpha: 0.55 });
       }
     }
   }
@@ -445,6 +464,65 @@ export class EnergyLinkRenderer {
   destroy(): void {
     this.unsubscribeEngine();
     this.container.destroy({ children: true });
+    this.previewLayer.destroy({ children: true });
+  }
+
+  private currentCableKey(): string {
+    return `${this.engine.energyNetwork.version}:${this.engine.buildings.revision}`;
+  }
+
+  /** Shadows, sheaths and plugs of every cable of the map: drawn once per change of the links. */
+  private layCables(): void {
+    this.shadow.clear();
+    this.sheath.clear();
+    this.plugs.clear();
+
+    let sheathed = false;
+    for (const segment of this.linkSegments) {
+      const { fromPoint: a, toPoint: b } = segment;
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      const angle = length > 0.001 ? Math.atan2(b.y - a.y, b.x - a.x) : this.centreLineAngle(segment);
+      if (length > 0.001) {
+        this.sheath.moveTo(a.x, a.y).lineTo(b.x, b.y);
+        sheathed = true;
+        // The shadow strip, stretched along the cable (soft across it, see `cableShadow`).
+        this.shadow
+          .setTransform(Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), a.x, a.y)
+          .texture(this.textures.cableShadow, NO_TINT, 0, -CABLE_SHADOW_HEIGHT / 2, length, CABLE_SHADOW_HEIGHT);
+      }
+      // A plug on each footprint edge, along the cable (one where touching footprints meet).
+      for (const end of length > 0.001 ? [a, b] : [a]) {
+        this.plugs
+          .setTransform(Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), end.x, end.y)
+          .texture(this.textures.plug, NO_TINT, -PLUG_SIZE / 2, -PLUG_SIZE / 2, PLUG_SIZE, PLUG_SIZE);
+      }
+    }
+    this.shadow.resetTransform();
+    this.plugs.resetTransform();
+    // Every sheath in one stroke.
+    if (sheathed) this.sheath.stroke({ color: PIXI_WORLD.cableSheath, width: CABLE_SHEATH_WIDTH, cap: 'round' });
+  }
+
+  /** Direction of the line between the two buildings' centres (a cable of no length has none of its own). */
+  private centreLineAngle(segment: EnergyLinkSegment): number {
+    const buildings = this.engine.getBuildings();
+    const from = buildings.get(segment.fromId);
+    const to = buildings.get(segment.toId);
+    if (!from || !to) return 0;
+    const a = footprintCenter(from);
+    const b = footprintCenter(to);
+    return Math.atan2(b.y - a.y, b.x - a.x);
+  }
+
+  /** Adds a cable's highlight to the current path; false when the cable has no length. */
+  private traceHighlight(segment: EnergyLinkSegment, width: number): boolean {
+    const { fromPoint: a, toPoint: b } = segment;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length <= 0.001) return false;
+    const { x: nx, y: ny } = litNormal((b.x - a.x) / length, (b.y - a.y) / length);
+    const inset = CABLE_SHEATH_WIDTH / 2 - width / 2;
+    this.graphics.moveTo(a.x + nx * inset, a.y + ny * inset).lineTo(b.x + nx * inset, b.y + ny * inset);
+    return true;
   }
 
   private drawFlowByComponent(
@@ -527,6 +605,7 @@ export class EnergyLinkRenderer {
     }
   }
 
+  /** Pulse dots along the cables, from plug to plug the way the energy flows, in the shared Graphics. */
   private drawFlowDotsOnDirectedSegments(
     segments: readonly DirectedEnergyLinkSegment[],
     style: EnergyLinkStyle,
@@ -540,25 +619,23 @@ export class EnergyLinkRenderer {
   ): number {
     let count = 0;
     const offset = ((now * FLOW_DOT_SPEED) + phaseOffsetPx) % FLOW_DOT_SPACING;
+    const alpha = Math.min(1, style.alpha * alphaScale);
 
     for (const segment of segments) {
-      const dx = segment.toCenter.x - segment.fromCenter.x;
-      const dy = segment.toCenter.y - segment.fromCenter.y;
+      const dx = segment.toPoint.x - segment.fromPoint.x;
+      const dy = segment.toPoint.y - segment.fromPoint.y;
       const length = Math.hypot(dx, dy);
       if (length <= 0.001) continue;
 
       const ux = dx / length;
       const uy = dy / length;
       for (let d = offset; d < length; d += FLOW_DOT_SPACING) {
-        const x = segment.fromCenter.x + ux * d;
-        const y = segment.fromCenter.y + uy * d;
+        const x = segment.fromPoint.x + ux * d;
+        const y = segment.fromPoint.y + uy * d;
 
         if (x < wx0 || x > wx1 || y < wy0 || y > wy1) continue;
 
-        this.graphics.circle(x, y, FLOW_DOT_RADIUS).fill({
-          color: style.color,
-          alpha: Math.min(1, style.alpha * alphaScale),
-        });
+        this.graphics.circle(x, y, FLOW_DOT_RADIUS).fill({ color: PIXI.phosphor, alpha });
         count += 1;
       }
     }
@@ -566,11 +643,7 @@ export class EnergyLinkRenderer {
     return count;
   }
 
-  private drawSolidLine(x0: number, y0: number, x1: number, y1: number, style: EnergyLinkStyle): void {
-    this.graphics.moveTo(x0, y0).lineTo(x1, y1).stroke(style);
-  }
-
-  /** Adds the dashes of a line to the current path; the caller strokes them. */
+  /** Adds the dashes of a line to the preview path; the caller strokes them. */
   private traceDashedLine(x0: number, y0: number, x1: number, y1: number): void {
     const dx = x1 - x0;
     const dy = y1 - y0;
@@ -582,13 +655,13 @@ export class EnergyLinkRenderer {
     let cursor = 0;
 
     while (cursor < length) {
-      const dashEnd = Math.min(cursor + NORMAL_DASH_LENGTH, length);
+      const dashEnd = Math.min(cursor + PREVIEW_DASH_LENGTH, length);
       const fromX = x0 + ux * cursor;
       const fromY = y0 + uy * cursor;
       const toX = x0 + ux * dashEnd;
       const toY = y0 + uy * dashEnd;
-      this.graphics.moveTo(fromX, fromY).lineTo(toX, toY);
-      cursor = dashEnd + NORMAL_DASH_GAP;
+      this.preview.moveTo(fromX, fromY).lineTo(toX, toY);
+      cursor = dashEnd + PREVIEW_DASH_GAP;
     }
   }
 
@@ -616,6 +689,20 @@ export class EnergyLinkRenderer {
 
     return interpolateEnergyLinkStyle(this.fromStyle, this.toStyle, easeOutCubic(elapsed / LINK_TRANSITION_MS));
   }
+}
+
+/** True when the segment's box meets the given box (world px). */
+function segmentMeetsBox(segment: EnergyLinkSegment, x0: number, y0: number, x1: number, y1: number): boolean {
+  const { fromPoint: a, toPoint: b } = segment;
+  return Math.max(a.x, b.x) >= x0 && Math.min(a.x, b.x) <= x1 && Math.max(a.y, b.y) >= y0 && Math.min(a.y, b.y) <= y1;
+}
+
+/** The normal of a direction that faces the world light (against the shadow offset). */
+function litNormal(ux: number, uy: number): { x: number; y: number } {
+  const { dx, dy } = PIXI_WORLD.shadow;
+  const nx = -uy;
+  const ny = ux;
+  return nx * dx + ny * dy > 0 ? { x: -nx, y: -ny } : { x: nx, y: ny };
 }
 
 function lerp(from: number, to: number, t: number): number {

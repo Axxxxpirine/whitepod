@@ -103,7 +103,9 @@ describe('map layers redraw on change only', () => {
   it('leaves the power links alone at rest, and redraws them when a link changes', () => {
     const { engine, extractor, solar } = runningLine();
     let mode: EnergyLinkMode = 'normal';
-    const renderer = new EnergyLinkRenderer(app(), engine, () => ({ mode, pendingSourceId: null, mouseWorldPos: null }));
+    const renderer = new EnergyLinkRenderer(app(), engine, () => ({ mode, pendingSourceId: null, mouseWorldPos: null }), {
+      textures: fakeWorldTextures(),
+    });
     renderer.render();
     const clear = vi.spyOn(graphicsOf(renderer), 'clear');
 
@@ -127,7 +129,9 @@ describe('map layers redraw on change only', () => {
   it('moves belts and power links with the camera without redrawing them', () => {
     const { engine } = runningLine();
     const belts = beltRenderer(engine);
-    const links = new EnergyLinkRenderer(app(), engine, () => ({ mode: 'normal', pendingSourceId: null, mouseWorldPos: null }));
+    const links = new EnergyLinkRenderer(app(), engine, () => ({ mode: 'normal', pendingSourceId: null, mouseWorldPos: null }), {
+      textures: fakeWorldTextures(),
+    });
     belts.render();
     links.render();
     const clearBelts = spyOnBeltPieces(belts);

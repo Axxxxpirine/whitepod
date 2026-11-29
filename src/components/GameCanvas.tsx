@@ -307,6 +307,22 @@ export function GameCanvas() {
       gridRenderer = new GridRenderer(app, engine);
       terrainDecalRenderer = new TerrainDecalRenderer(app, engine);
       resourceRenderer = new ResourceRenderer(app, engine);
+      // Cables lie on the ground: under the buildings and the belts.
+      const mouseScreenPos = { x: 0, y: 0, valid: false };
+      energyLinkRenderer = new EnergyLinkRenderer(app, engine, () => {
+        const { selectedTool, pendingEnergyLinkSource } = useGameStore.getState();
+        const isEnergyLink = selectedTool.kind === 'energy_link';
+        let mouseWorldPos: { x: number; y: number } | null = null;
+        if (isEnergyLink && pendingEnergyLinkSource !== null && mouseScreenPos.valid) {
+          const { wx, wy } = screenToWorld(engine.viewport, mouseScreenPos.x, mouseScreenPos.y);
+          mouseWorldPos = { x: wx, y: wy };
+        }
+        return {
+          mode: isEnergyLink ? 'energy_link' : 'normal',
+          pendingSourceId: isEnergyLink ? pendingEnergyLinkSource : null,
+          mouseWorldPos,
+        };
+      }, { textures: worldTextures });
       buildingRenderer = new BuildingRenderer(app, engine);
       beltRenderer = new BeltRenderer(app, engine, {
         textures: worldTextures,
@@ -325,21 +341,8 @@ export function GameCanvas() {
         const { selectedTool, hoverTile, beltPreview, currentBuildingRotation } = useGameStore.getState();
         return { selectedTool, hoverTile, beltPreview, currentBuildingRotation };
       });
-      const mouseScreenPos = { x: 0, y: 0, valid: false };
-      energyLinkRenderer = new EnergyLinkRenderer(app, engine, () => {
-        const { selectedTool, pendingEnergyLinkSource } = useGameStore.getState();
-        const isEnergyLink = selectedTool.kind === 'energy_link';
-        let mouseWorldPos: { x: number; y: number } | null = null;
-        if (isEnergyLink && pendingEnergyLinkSource !== null && mouseScreenPos.valid) {
-          const { wx, wy } = screenToWorld(engine.viewport, mouseScreenPos.x, mouseScreenPos.y);
-          mouseWorldPos = { x: wx, y: wy };
-        }
-        return {
-          mode: isEnergyLink ? 'energy_link' : 'normal',
-          pendingSourceId: isEnergyLink ? pendingEnergyLinkSource : null,
-          mouseWorldPos,
-        };
-      });
+      // Over the buildings, under the fog: the link being drawn follows the pointer.
+      app.stage.addChild(energyLinkRenderer.previewLayer);
       fogOfWarRenderer = new FogOfWarRenderer(app, engine, () => {
         const { selectedTool, hoverTile } = useGameStore.getState();
         return { selectedTool, hoverTile };
