@@ -1,4 +1,4 @@
-import { Container, Graphics, type Application } from 'pixi.js';
+import { Container, Graphics, Sprite, type Application } from 'pixi.js';
 import { createWorldLayer } from './worldLayer';
 import { TILE_SIZE } from '../constants';
 import { getBuildingType } from '../data/buildingCatalog';
@@ -9,9 +9,11 @@ import {
   getPlacementPreviewModel,
   getPreviewPalette,
   type BeltPlacementPreviewModel,
+  type BuildingPlacementPreviewModel,
   type PlacementPreviewModel,
 } from './placementPreviewModel';
 import { drawBuildingPortMarkers } from './buildingPortMarkers';
+import { getBuildingTexture } from './TileSprite';
 import type { MachineLabel } from './world/WorldLabelRenderer';
 import { PIXI } from '@/design/tokens';
 
@@ -21,6 +23,7 @@ const INVALID_FILL = PIXI.red;
 const INVALID_STROKE = PIXI.red;
 /** Id of the cost label among the map labels: no building has a negative id. */
 const COST_LABEL_ID = -1;
+const GHOST_ALPHA = 0.45;
 
 const FLASH_DURATION_MS = 320;
 const FLASH_PEAK_ALPHA = 0.65;
@@ -42,6 +45,8 @@ export class PlacementPreviewRenderer {
   private readonly previewContainer: Container;
   private readonly previewGraphic: Graphics;
   private readonly flashGraphic: Graphics;
+  /** The one ghost sprite: reused, its texture swapped when the tool changes. */
+  private readonly ghostSprite: Sprite;
   private readonly engine: GameEngine;
   private readonly getPreviewState: () => PreviewState;
   private activeFlash: InvalidFlash | null = null;
@@ -55,6 +60,11 @@ export class PlacementPreviewRenderer {
     this.previewGraphic.visible = false;
     this.flashGraphic = new Graphics();
     this.flashGraphic.visible = false;
+    this.ghostSprite = new Sprite();
+    this.ghostSprite.anchor.set(0.5);
+    this.ghostSprite.alpha = GHOST_ALPHA;
+    this.ghostSprite.visible = false;
+    this.previewContainer.addChild(this.ghostSprite);
     this.previewContainer.addChild(this.previewGraphic);
     this.previewContainer.addChild(this.flashGraphic);
     app.stage.addChild(this.previewContainer);
@@ -93,6 +103,7 @@ export class PlacementPreviewRenderer {
     );
 
     if (!preview) {
+      this.ghostSprite.visible = false;
       this.previewGraphic.visible = false;
       this.previewGraphic.clear();
       return;
@@ -107,6 +118,7 @@ export class PlacementPreviewRenderer {
     this.previewGraphic.clear();
 
     if (preview.kind === 'belt') {
+      this.ghostSprite.visible = false;
       for (const tile of preview.tiles) {
         this.previewGraphic
           .rect(
@@ -129,6 +141,7 @@ export class PlacementPreviewRenderer {
         .fill({ color: fillColor, alpha: fillAlpha })
         .stroke({ color: strokeColor, width: 1, alpha: 0.95 });
 
+      this.showGhost(preview, palette.fill);
       const type = getBuildingType(preview.buildingTypeId);
       if (type) {
         if (!preview.isValid) {
@@ -149,6 +162,26 @@ export class PlacementPreviewRenderer {
       }
     }
     this.previewGraphic.visible = true;
+  }
+
+  /** The building being placed, translucent, with the same texture, anchor and size rules as BuildingRenderer. */
+  private showGhost(preview: BuildingPlacementPreviewModel, tint: number): void {
+    const texture = getBuildingTexture(preview.buildingTypeId);
+    const sprite = this.ghostSprite;
+    if (!texture) {
+      sprite.visible = false;
+      return;
+    }
+    if (sprite.texture !== texture) sprite.texture = texture;
+    sprite.angle = preview.rotation * 90;
+    sprite.position.set(
+      (preview.origin.x + preview.footprint.w / 2) * TILE_SIZE,
+      (preview.origin.y + preview.footprint.h / 2) * TILE_SIZE,
+    );
+    sprite.width = preview.footprint.w * TILE_SIZE;
+    sprite.height = preview.footprint.h * TILE_SIZE;
+    sprite.tint = tint;
+    sprite.visible = true;
   }
 
   private pushCostLabel(preview: PlacementPreviewModel): void {

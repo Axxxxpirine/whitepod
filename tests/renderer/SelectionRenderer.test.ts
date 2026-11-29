@@ -1,5 +1,5 @@
 import { Container, Graphics, type Application } from 'pixi.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GameEngine } from '@/game/engine/GameEngine';
 import { TILE_SIZE } from '@/game/constants';
 import { TileType, ResourceType } from '@/game/types';
@@ -52,11 +52,14 @@ describe('SelectionRenderer', () => {
   });
 
   it('does not redraw while the selection and zoom stay the same', () => {
-    const { renderer, graphics, state, id } = setup();
+    const { engine, renderer, graphics, state, id } = setup();
     state.selectedBuildingId = id;
     renderer.render();
-    const instructions = graphics.context.instructions;
+    const clear = vi.spyOn(graphics, 'clear');
     renderer.render();
-    expect(graphics.context.instructions).toBe(instructions);
+    expect(clear).not.toHaveBeenCalled();
+    engine.viewport.zoom = 2;
+    renderer.render();
+    expect(clear).toHaveBeenCalledTimes(1);
   });
 });

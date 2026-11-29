@@ -13,6 +13,7 @@ vi.mock('@/game/renderer/TileSprite', () => ({
 type BuildingRendererTestApi = {
   activeSprites: Map<number, Sprite>;
   activeIndicators: Map<number, Graphics>;
+  activePortMarkers: Map<number, Graphics>;
 };
 
 describe('BuildingRenderer status lights', () => {
@@ -125,5 +126,58 @@ describe('BuildingRenderer RTS sprite placement', () => {
     expect(sprites.get(nearId)!.zIndex).toBeGreaterThan(sprites.get(farId)!.zIndex);
 
     renderer.destroy();
+  });
+});
+
+describe('BuildingRenderer port lights', () => {
+  function setup() {
+    const engine = new GameEngine(800, 600);
+    engine.grid.fill(TileType.Ground);
+    engine.grid.revealAll();
+    engine.viewport.centerX = 8 * TILE_SIZE;
+    engine.viewport.centerY = 5 * TILE_SIZE;
+    engine.grid.setResource(4, 5, ResourceType.Regolith);
+    const extractor = engine.placeBuilding('extractor_basic', { x: 4, y: 5 })!;
+    const storage = engine.placeBuilding(STORAGE_BUILDING_TYPE_ID, { x: 5, y: 4 })!;
+    const renderer = new BuildingRenderer({ stage: new Container() } as unknown as Application, engine);
+    return { engine, extractor, storage, renderer, api: renderer as unknown as BuildingRendererTestApi };
+  }
+
+  it('draws nothing for unconnected ports, then a light once a port is connected', () => {
+    const { engine, extractor, storage, renderer, api } = setup();
+    renderer.render();
+    const marker = api.activePortMarkers.get(extractor)!;
+    expect(marker.context.instructions.length).toBe(0);
+
+    expect(engine.connect({ building: extractor, port: 'out_east' }, { building: storage, port: 'in_west' })).not.toBeNull();
+    renderer.render();
+    expect(api.activePortMarkers.get(extractor)!.context.instructions.length).toBeGreaterThan(0);
+    expect(api.activePortMarkers.get(storage)!.context.instructions.length).toBeGreaterThan(0);
+    renderer.destroy();
+  });
+
+  it('redraws the lights only when the connections or buildings change, not per frame', () => {
+    const { engine, extractor, storage, renderer, api } = setup();
+    renderer.render();
+    const marker = api.activePortMarkers.get(extractor)!;
+    const clear = vi.spyOn(marker, 'clear');
+
+    renderer.render();
+    renderer.render();
+    expect(clear).not.toHaveBeenCalled();
+
+    engine.connect({ building: extractor, port: 'out_east' }, { building: storage, port: 'in_west' });
+    renderer.render();
+    expect(clear).toHaveBeenCalledTimes(1);
+    renderer.render();
+    expect(clear).toHaveBeenCalledTimes(1);
+    renderer.destroy();
+  });
+
+  it('bumps the buildings revision on placement, the only moment a rotation is set', () => {
+    const { engine } = setup();
+    const before = engine.buildings.revision;
+    engine.placeBuilding(SOLAR_PANEL_BUILDING_TYPE_ID, { x: 12, y: 8 }, Direction.East);
+    expect(engine.buildings.revision).toBeGreaterThan(before);
   });
 });
