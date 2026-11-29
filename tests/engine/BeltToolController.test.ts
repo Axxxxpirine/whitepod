@@ -155,7 +155,7 @@ describe('BeltToolController', () => {
     expect(shown!.reason).toBe('insufficient_resources');
     expect(shown!.cost).toEqual([{ resourceType: ResourceType.Regolith, amount: shown!.tiles.length }]);
     expect(shown!.missing).toEqual([{ resourceType: ResourceType.Regolith, amount: shown!.tiles.length - 1 }]);
-    for (const tile of shown!.tiles) expect(tile.tint).toBe(PIXI.error);
+    for (const tile of shown!.tiles) expect(tile.tint).toBe(PIXI.red);
   });
 
   it('clears the pending source when leaving the belt tool', () => {

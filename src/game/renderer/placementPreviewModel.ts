@@ -1,4 +1,5 @@
-import { getBuildingType } from '../data/buildingCatalog';
+import { PIXI } from '@/design/tokens';
+import { getBuildingType, resourceTypeLabel } from '../data/buildingCatalog';
 import type { GameEngine } from '../engine/GameEngine';
 import type {
   BeltFailure,
@@ -83,4 +84,53 @@ export function getPlacementPreviewModel(
     buildingTypeId: selectedTool.buildingType,
     rotation: buildingRotation,
   };
+}
+
+/** How a ghost is painted: phosphor when it can be placed, red when it cannot. */
+export interface PreviewPalette {
+  readonly fill: number;
+  readonly fillAlpha: number;
+  readonly stroke: number;
+  /** Tiles that make the placement impossible. */
+  readonly obstruction: number;
+}
+
+const VALID_PALETTE: PreviewPalette = {
+  fill: PIXI.phosphor,
+  fillAlpha: 0.12,
+  stroke: PIXI.phosphor,
+  obstruction: PIXI.red,
+};
+const INVALID_PALETTE: PreviewPalette = { ...VALID_PALETTE, fill: PIXI.red, stroke: PIXI.red };
+
+export function getPreviewPalette(isValid: boolean): PreviewPalette {
+  return isValid ? VALID_PALETTE : INVALID_PALETTE;
+}
+
+export interface PlacementCostLabel {
+  readonly tag: string;
+  /** The stock lacks something for it: the label turns red. */
+  readonly missing: boolean;
+}
+
+/**
+ * The words above a ghost: what it costs ("10 Régolithe"), and for belts how
+ * many tiles the route covers. Null when there is nothing to say.
+ */
+export function getPlacementCostLabel(
+  engine: GameEngine,
+  preview: PlacementPreviewModel,
+): PlacementCostLabel | null {
+  const cost =
+    preview.kind === 'belt'
+      ? preview.cost
+      : (preview.upgradeCost ?? engine.getBuildingCost(preview.buildingTypeId));
+  const missing = preview.kind === 'belt' ? preview.missing : engine.getMissingResources(cost);
+
+  const parts = cost.map((line) => `${line.amount} ${resourceTypeLabel(line.resourceType)}`);
+  if (preview.kind === 'belt' && preview.tiles.length > 0) {
+    parts.push(`${preview.tiles.length} ${preview.tiles.length === 1 ? 'case' : 'cases'}`);
+  }
+  if (parts.length === 0) return null;
+  return { tag: parts.join(' · '), missing: missing.length > 0 };
 }

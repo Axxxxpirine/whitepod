@@ -7,7 +7,8 @@ import { GridRenderer } from '@/game/renderer/GridRenderer';
 import { ResourceRenderer } from '@/game/renderer/ResourceRenderer';
 import { TerrainDecalRenderer } from '@/game/renderer/TerrainDecalRenderer';
 import { BuildingRenderer } from '@/game/renderer/BuildingRenderer';
-import { WorldLabelRenderer } from '@/game/renderer/world/WorldLabelRenderer';
+import { WorldLabelRenderer, type MachineLabel } from '@/game/renderer/world/WorldLabelRenderer';
+import { SelectionRenderer } from '@/game/renderer/world/SelectionRenderer';
 import { BeltRenderer } from '@/game/renderer/BeltRenderer';
 import { EnergyLinkRenderer } from '@/game/renderer/EnergyLinkRenderer';
 import { BeltFlowAnimator } from '@/game/renderer/BeltFlowAnimator';
@@ -99,6 +100,8 @@ export function GameCanvas() {
     let resourceRenderer: ResourceRenderer | null = null;
     let buildingRenderer: BuildingRenderer | null = null;
     let worldLabelRenderer: WorldLabelRenderer | null = null;
+    let selectionRenderer: SelectionRenderer | null = null;
+    const mapLabels: MachineLabel[] = [];
     let beltRenderer: BeltRenderer | null = null;
     let beltFlowAnimator: BeltFlowAnimator | null = null;
     let placementPreviewRenderer: PlacementPreviewRenderer | null = null;
@@ -308,6 +311,10 @@ export function GameCanvas() {
         const { selectedTool } = useGameStore.getState();
         return { selectedTool };
       });
+      selectionRenderer = new SelectionRenderer(app, engine, () => {
+        const { selectedBuildingId } = useGameStore.getState();
+        return { selectedBuildingId };
+      });
       placementPreviewRenderer = new PlacementPreviewRenderer(app, engine, () => {
         const { selectedTool, hoverTile, beltPreview, currentBuildingRotation } = useGameStore.getState();
         return { selectedTool, hoverTile, beltPreview, currentBuildingRotation };
@@ -335,7 +342,12 @@ export function GameCanvas() {
       worldLabelRenderer = new WorldLabelRenderer(
         app,
         engine,
-        () => buildingRenderer!.getLabels(),
+        () => {
+          mapLabels.length = 0;
+          for (const label of buildingRenderer!.getLabels()) mapLabels.push(label);
+          for (const label of placementPreviewRenderer!.getLabels()) mapLabels.push(label);
+          return mapLabels;
+        },
         () => useGameStore.getState().effectiveUiScale,
       );
       minimapRenderer = new MinimapRenderer(
@@ -606,6 +618,7 @@ export function GameCanvas() {
         beltRenderer!.render();
         beltFlowAnimator!.render();
         buildingHighlightRenderer!.render();
+        selectionRenderer!.render();
         placementPreviewRenderer!.render();
         energyLinkRenderer!.render();
         fogOfWarRenderer!.render();
@@ -647,6 +660,7 @@ export function GameCanvas() {
         if (handleBeforeUnload) window.removeEventListener('beforeunload', handleBeforeUnload);
         if (handlePageHide) window.removeEventListener('pagehide', handlePageHide);
         useGameStore.getState().setBeltPreview(null);
+        selectionRenderer?.destroy();
         placementPreviewRenderer?.destroy();
         buildingHighlightRenderer?.destroy();
         beltFlowAnimator?.destroy();

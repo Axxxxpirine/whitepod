@@ -10,7 +10,8 @@ export interface MachineLabel {
   x: number;
   y: number;
   tag: string;
-  light: 'warn' | 'error';
+  /** `info` is a plain note (no status light), like the placement cost. */
+  light: 'warn' | 'error' | 'info';
 }
 
 const FONT_NAME = 'WhitepodMapTag';
@@ -25,6 +26,11 @@ const PAD_Y = 3;
 const GAP = 5;
 const LIGHT_RADIUS = 3;
 const LIFT = 6;
+const LABEL_TEXT_COLOR: Record<MachineLabel['light'], number> = {
+  warn: PIXI.amber,
+  error: PIXI.red,
+  info: PIXI.ink,
+};
 
 let fontInstalled = false;
 /** Bumped each time the font is baked again: views built on the old one are rebuilt. */
@@ -146,24 +152,27 @@ export class WorldLabelRenderer {
   }
 
   private layout(view: LabelView, label: MachineLabel, fontSize: number): void {
-    const color = label.light === 'error' ? PIXI.red : PIXI.amber;
+    const color = LABEL_TEXT_COLOR[label.light];
     if (view.tag === label.tag && view.fontSize === fontSize && view.text.tint === color) return;
     view.tag = label.tag;
     view.fontSize = fontSize;
     view.text.text = label.tag;
     view.text.style.fontSize = fontSize;
     view.text.tint = color;
-    view.light.tint = MACHINE_LIGHT_COLOR[label.light];
+    const hasLight = label.light !== 'info';
+    view.light.visible = hasLight;
+    if (label.light !== 'info') view.light.tint = MACHINE_LIGHT_COLOR[label.light];
 
-    const lightWidth = LIGHT_RADIUS * 2;
+    const lightWidth = hasLight ? LIGHT_RADIUS * 2 : 0;
+    const gap = hasLight ? GAP : 0;
     const textWidth = view.text.width;
     const textHeight = view.text.height;
-    const width = PAD_X * 2 + lightWidth + GAP + textWidth;
+    const width = PAD_X * 2 + lightWidth + gap + textWidth;
     const height = PAD_Y * 2 + textHeight;
     view.background.width = width;
     view.background.height = height;
     view.light.position.set(PAD_X + LIGHT_RADIUS, height / 2);
-    view.text.position.set(PAD_X + lightWidth + GAP, PAD_Y);
+    view.text.position.set(PAD_X + lightWidth + gap, PAD_Y);
     // Bottom centre of the tag sits on the point above the machine.
     view.root.pivot.set(width / 2, height);
   }

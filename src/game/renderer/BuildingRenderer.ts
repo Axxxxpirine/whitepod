@@ -16,7 +16,7 @@ import {
 } from '../data/buildingCatalog';
 import type { GameEngine } from '../engine/GameEngine';
 import type { Building } from '../types';
-import { drawBuildingPortMarkers } from './buildingPortMarkers';
+import { drawPortLights, getPortLights } from './buildingPortMarkers';
 import { getBuildingTexture } from './TileSprite';
 import { PIXI } from '@/design/tokens';
 import { getLightAnchor } from '../ui/spritePaths';
@@ -71,6 +71,8 @@ export class BuildingRenderer {
   private readonly activeSprites: Map<number, Sprite> = new Map();
   private readonly activeIndicators: Map<number, Graphics> = new Map();
   private readonly activePortMarkers: Map<number, Graphics> = new Map();
+  /** The connections/buildings revision each port light was drawn on. */
+  private readonly portMarkerKeys: Map<number, string> = new Map();
   private readonly indicatorPool: Graphics[] = [];
   private readonly portMarkerPool: Graphics[] = [];
   private readonly indicatorLightCache: Map<number, MachineLight> = new Map();
@@ -112,6 +114,8 @@ export class BuildingRenderer {
       off: 0,
     };
     this.labels.length = 0;
+    // Port lights depend on the connections only: redrawn when they change, never per frame.
+    const portKey = `${this.engine.connections.version}:${this.engine.buildings.revision}`;
 
     const visibleIds = new Set<number>();
     for (const building of this.engine.getBuildings().values()) {
@@ -152,7 +156,7 @@ export class BuildingRenderer {
       sprite.alpha = DEFAULT_BUILDING_ALPHA;
       sprite.visible = true;
 
-      if (type.ports.length === 0 || buildingTexture) {
+      if (type.ports.length === 0) {
         this.releasePortMarker(building.id);
       } else {
         let portMarker = this.activePortMarkers.get(building.id);
@@ -160,7 +164,14 @@ export class BuildingRenderer {
           portMarker = this.acquirePortMarker();
           this.portMarkerContainer.addChild(portMarker);
           this.activePortMarkers.set(building.id, portMarker);
-          drawBuildingPortMarkers(portMarker, building, type);
+        }
+        if (this.portMarkerKeys.get(building.id) !== portKey) {
+          portMarker.clear();
+          drawPortLights(
+            portMarker,
+            getPortLights(building, type, (portId) => this.engine.connections.isPortConnected(building.id, portId)),
+          );
+          this.portMarkerKeys.set(building.id, portKey);
         }
         portMarker.visible = true;
       }
@@ -255,6 +266,7 @@ export class BuildingRenderer {
     marker.visible = false;
     this.portMarkerPool.push(marker);
     this.activePortMarkers.delete(id);
+    this.portMarkerKeys.delete(id);
   }
 
   destroy(): void {
@@ -266,6 +278,7 @@ export class BuildingRenderer {
     this.indicatorPool.length = 0;
     this.activeSprites.clear();
     this.activePortMarkers.clear();
+    this.portMarkerKeys.clear();
     this.activeIndicators.clear();
     this.indicatorLightCache.clear();
     this.labels.length = 0;

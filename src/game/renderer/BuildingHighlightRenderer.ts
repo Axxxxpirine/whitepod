@@ -4,6 +4,7 @@ import { TILE_SIZE } from '../constants';
 import { getBuildingType } from '../data/buildingCatalog';
 import type { GameEngine } from '../engine/GameEngine';
 import type { SelectedTool } from '../types';
+import { PIXI } from '@/design/tokens';
 import { getHighlightTargets } from '../ui/buildingPresentation';
 
 const PULSE_PERIOD_MS = 1250;
@@ -11,6 +12,8 @@ const PULSE_PERIOD_MS = 1250;
 // as "always there, breathing" rather than fading in/out.
 const PULSE_BASE = 0.75;
 const PULSE_AMPLITUDE = 0.2;
+// Every tool family pulses in phosphor: the family is told by which machines glow, not by hue.
+const HIGHLIGHT_COLOR = PIXI.phosphor;
 const STROKE_WIDTH = 3;
 const INSET = 1;
 const CORNER_RADIUS = 4;
@@ -77,7 +80,7 @@ export class BuildingHighlightRenderer {
           type.footprint.h * TILE_SIZE - INSET * 2,
           CORNER_RADIUS,
         )
-        .stroke({ color: targets.color, width: STROKE_WIDTH, alpha });
+        .stroke({ color: HIGHLIGHT_COLOR, width: STROKE_WIDTH, alpha });
     }
   }
 
