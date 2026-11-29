@@ -1,3 +1,4 @@
+import { BUILDING_SPRITE_PATHS } from './spritePaths';
 import { beltTierOf, beltTypeId, getBuildingType } from '../data/buildingCatalog';
 import { getChapterTitle, type MilestoneUnlocks } from '../data/milestoneCatalog';
 import { getRecipe } from '../data/recipeCatalog';
@@ -16,4 +17,13 @@ export function unlockLabels(unlocks: MilestoneUnlocks): string[] {
     return getBuildingType(shown)?.name ?? shown;
   });
   return [...new Set(buildings), ...unlocks.recipes.map((id) => getRecipe(id)?.name ?? id)];
+}
+
+/** Sprite of the first building a milestone unlocks (belts have none yet), for the goal card. */
+export function unlockArt(unlocks: MilestoneUnlocks): string | null {
+  for (const id of unlocks.buildings) {
+    const path = BUILDING_SPRITE_PATHS.get(id);
+    if (path) return path;
+  }
+  return null;
 }

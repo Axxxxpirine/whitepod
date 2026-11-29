@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { NextGoalPanel } from '@/components/hud/NextGoalPanel';
+import { GoalCard } from '@/components/hud/GoalCard';
 import { GameMode } from '@/game/data/gameMode';
 import { MILESTONES, getChapterTitle } from '@/game/data/milestoneCatalog';
 import { resourceStockKey } from '@/game/data/resourceStock';
@@ -34,7 +34,7 @@ function worldChanged(change: () => void = () => {}) {
   });
 }
 
-describe('NextGoalPanel', () => {
+describe('GoalCard', () => {
   beforeEach(() => {
     useGameStore.setState({ engine: null, worldVersion: 0 });
   });
@@ -47,14 +47,14 @@ describe('NextGoalPanel', () => {
     const engine = new GameEngine(800, 600);
     engine.generateMap(42);
     useGameStore.setState({ engine });
-    render(<NextGoalPanel />);
+    render(<GoalCard />);
 
     expect(screen.queryByRole('region', { name: 'Prochain objectif' })).toBeNull();
   });
 
   it('shows the chapter, the milestone, one bar per requirement and what it unlocks', () => {
     useGameStore.setState({ engine: campaign() });
-    render(<NextGoalPanel />);
+    render(<GoalCard />);
 
     expect(screen.getByRole('region', { name: 'Prochain objectif' })).toBeInTheDocument();
     expect(screen.getByText(chapterLabel(FIRST.chapter))).toBeInTheDocument();
@@ -62,13 +62,15 @@ describe('NextGoalPanel', () => {
     expect(screen.getAllByRole('progressbar')).toHaveLength(FIRST.requirements.length);
     expect(screen.getByText(`0 / ${FIRST_REQUIREMENT.amount}`)).toBeInTheDocument();
     expect(screen.getByText(unlockLabels(FIRST.unlocks).join(', '))).toBeInTheDocument();
+    expect(screen.getByText('Débloque')).toBeInTheDocument();
+    expect(screen.getByText(/^Livrer au /)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Livraisons en cours' })).toBeDisabled();
   });
 
   it('follows hub deliveries live, capped at the requirement', () => {
     const engine = campaign();
     useGameStore.setState({ engine });
-    render(<NextGoalPanel />);
+    render(<GoalCard />);
 
     worldChanged(() => {
       hubStock(engine)[FIRST_KEY] = 12;
@@ -89,7 +91,7 @@ describe('NextGoalPanel', () => {
     const onSfx = vi.fn();
     engine.subscribeSfx(onSfx);
     useGameStore.setState({ engine });
-    render(<NextGoalPanel />);
+    render(<GoalCard />);
     worldChanged(() => {
       hubStock(engine)[FIRST_KEY] = FIRST_REQUIREMENT.amount;
     });
@@ -119,7 +121,7 @@ describe('NextGoalPanel', () => {
       engine.completeActiveMilestone();
     }
     useGameStore.setState({ engine });
-    render(<NextGoalPanel />);
+    render(<GoalCard />);
 
     expect(screen.getByText('Tous les paliers de cette version sont atteints.')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();

@@ -330,10 +330,15 @@ export function GameCanvas() {
         return { selectedTool, hoverTile };
       });
       dayNightOverlayRenderer = new DayNightOverlayRenderer(app, engine);
-      minimapRenderer = new MinimapRenderer(app, engine, () => {
-        const { selectedTool, hoverTile } = useGameStore.getState();
-        return { selectedTool, hoverTile };
-      });
+      minimapRenderer = new MinimapRenderer(
+        app,
+        engine,
+        () => {
+          const { selectedTool, hoverTile } = useGameStore.getState();
+          return { selectedTool, hoverTile };
+        },
+        () => useGameStore.getState().effectiveUiScale,
+      );
 
       const currentInputHandler = new InputHandler(
         engine,

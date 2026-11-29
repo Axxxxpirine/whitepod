@@ -8,7 +8,8 @@ import { BotControlsPanel } from './hud/bot/BotControlsPanel';
 import { SelectedBuildingPanel } from './hud/SelectedBuildingPanel';
 import { SelectedResourceTooltip } from './hud/SelectedResourceTooltip';
 import { BuildingPicker } from './hud/BuildingPicker';
-import { NextGoalPanel } from './hud/NextGoalPanel';
+import { GoalCard } from './hud/GoalCard';
+import { MinimapFrame } from './hud/MinimapFrame';
 import { StatusPanel } from './hud/StatusPanel';
 import { ToolModeIndicator } from './hud/ToolModeIndicator';
 import { Chip, Icon, Panel, PanelHeading } from './ui';
@@ -132,7 +133,8 @@ export function GameHUD() {
 
       <StatusPanel />
 
-      <NextGoalPanel />
+      <MinimapFrame />
+      <GoalCard />
       <SelectedBuildingPanel />
       <SelectedResourceTooltip />
 

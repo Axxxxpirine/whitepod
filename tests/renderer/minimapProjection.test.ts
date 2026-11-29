@@ -7,7 +7,11 @@ import {
   gridToMinimap,
   isInsideMinimap,
   minimapCircleRadius,
+  MINIMAP_FRAME_PADDING,
+  MINIMAP_MARGIN,
+  MINIMAP_WIDTH,
   minimapOutline,
+  minimapScreenBottom,
   minimapToGrid,
   minimapToWorld,
   viewportOutline,
@@ -73,5 +77,15 @@ describe('minimap projection', () => {
 
   it('scales a watchtower radius with the minimap', () => {
     expect(minimapCircleRadius(layout, 10)).toBeCloseTo(10 * layout.scale);
+  });
+
+  it('pins the minimap constants of the console frame', () => {
+    expect([MINIMAP_WIDTH, MINIMAP_MARGIN, MINIMAP_FRAME_PADDING]).toEqual([232, 16, 8]);
+  });
+
+  it('puts the bottom of the minimap frame at margin + padding + map height, scaled', () => {
+    const height = createMinimapLayout(MINIMAP_WIDTH).height;
+    expect(minimapScreenBottom(1)).toBeCloseTo(16 + 16 + height);
+    expect(minimapScreenBottom(1.3)).toBeCloseTo((16 + 16) * 1.3 + height * 1.3);
   });
 });

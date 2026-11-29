@@ -13,14 +13,13 @@ import { GRID_WIDTH, GRID_HEIGHT, WATCHTOWER_REVEAL_RADIUS } from '../constants'
 import { WATCHTOWER_BUILDING_TYPE_ID, getBuildingType } from '../data/buildingCatalog';
 import { TileType, ResourceType, type SelectedTool, type TileCoord } from '../types';
 import {
-  MINIMAP_MARGIN,
-  MINIMAP_WIDTH,
-  createMinimapLayout,
   gridToMinimap,
   isInsideMinimap,
   minimapCircleRadius,
+  minimapInset,
   minimapOutline,
   minimapToWorld,
+  scaledMinimapLayout,
   viewportOutline,
   type MinimapLayout,
 } from './minimapProjection';
@@ -40,27 +39,29 @@ function rgba(hex: number): number {
   return ((0xff << 24) | (b << 16) | (g << 8) | r) >>> 0;
 }
 
-const COLOR_HIDDEN = rgba(PIXI.bg);
-const COLOR_REVEALED = rgba(PIXI.gridTile);
-const COLOR_ROCK = rgba(PIXI.inkMuted);
-const COLOR_RESOURCE = rgba(PIXI.accent);
-const COLOR_BUILDING = rgba(PIXI.accentWarm);
+const COLOR_HIDDEN = rgba(PIXI.screen);
+const COLOR_REVEALED = rgba(PIXI.console);
+const COLOR_ROCK = rgba(PIXI.inkFaint);
+const COLOR_RESOURCE = rgba(PIXI.ink);
+const COLOR_BUILDING = rgba(PIXI.phosphor);
 
 /**
- * Minimap in the top-right corner: one canvas pixel per tile, scaled down by
- * the sprite; overlays (frame, viewport outline, watchtower preview) are drawn
- * directly in minimap pixels. Click or drag on it to move the camera.
+ * Minimap in the top-right corner, inside the DOM `MinimapFrame` (same constants,
+ * same UI scale source): one canvas pixel per tile, scaled down by the sprite;
+ * overlays (viewport outline, watchtower preview) are drawn directly in minimap
+ * pixels. Click or drag on it to move the camera.
  */
 export class MinimapRenderer {
   private readonly app: Application;
   private readonly engine: GameEngine;
   private readonly getPreviewState: () => MinimapPreviewState;
-  private readonly layout: MinimapLayout;
+  private readonly getScale: () => number;
+  private layout: MinimapLayout;
   private readonly container: Container;
   private readonly mapSprite: Sprite;
-  private readonly frame: Graphics;
   private readonly viewportBorder: Graphics;
   private readonly viewportMask: Graphics;
+  private scale: number;
   private readonly watchtowerPreview: Graphics;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -76,18 +77,18 @@ export class MinimapRenderer {
     app: Application,
     engine: GameEngine,
     getPreviewState: () => MinimapPreviewState,
-    width: number = MINIMAP_WIDTH,
+    getScale: () => number,
   ) {
     this.app = app;
     this.engine = engine;
     this.getPreviewState = getPreviewState;
-    this.layout = createMinimapLayout(width);
+    this.getScale = getScale;
+    this.scale = getScale();
+    this.layout = scaledMinimapLayout(this.scale);
 
     this.container = new Container();
     this.container.eventMode = 'static';
     this.container.cursor = 'pointer';
-    const outline = minimapOutline(this.layout).flatMap((p) => [p.x, p.y]);
-    this.container.hitArea = new Polygon(outline);
     app.stage.addChild(this.container);
 
     this.canvas = document.createElement('canvas');
@@ -99,17 +100,9 @@ export class MinimapRenderer {
 
     this.texture = Texture.from(this.canvas);
     this.mapSprite = new Sprite(this.texture);
-    this.mapSprite.scale.set(this.layout.scale);
     this.container.addChild(this.mapSprite);
 
-    this.frame = new Graphics();
-    this.frame
-      .poly(outline)
-      .stroke({ color: PIXI.ink, width: 1, alpha: 0.25 });
-    this.container.addChild(this.frame);
-
     this.viewportMask = new Graphics();
-    this.viewportMask.poly(outline).fill({ color: 0xffffff });
     this.container.addChild(this.viewportMask);
 
     this.viewportBorder = new Graphics();
@@ -125,9 +118,28 @@ export class MinimapRenderer {
     this.container.on('pointerup', this.onPointerUp, this);
     this.container.on('pointerupoutside', this.onPointerUp, this);
 
+    this.applyLayout();
     this.updatePosition();
     this.rebuildTexture();
     this.updateViewportBorder();
+  }
+
+  /** Everything sized from the layout: hit area, mask, sprite scale. */
+  private applyLayout(): void {
+    const outline = minimapOutline(this.layout).flatMap((p) => [p.x, p.y]);
+    this.container.hitArea = new Polygon(outline);
+    this.mapSprite.scale.set(this.layout.scale);
+    this.viewportMask.clear();
+    this.viewportMask.poly(outline).fill({ color: 0xffffff });
+    this.lastViewportKey = '';
+  }
+
+  private syncScale(): void {
+    const scale = this.getScale();
+    if (scale === this.scale) return;
+    this.scale = scale;
+    this.layout = scaledMinimapLayout(scale);
+    this.applyLayout();
   }
 
   /** True when a canvas-space point (CSS px) falls on the minimap. */
@@ -136,6 +148,7 @@ export class MinimapRenderer {
   }
 
   render(): void {
+    this.syncScale();
     this.updatePosition();
 
     const { viewport } = this.engine;
@@ -155,8 +168,9 @@ export class MinimapRenderer {
   }
 
   private updatePosition(): void {
-    this.container.x = Math.round(this.app.screen.width - this.layout.width - MINIMAP_MARGIN);
-    this.container.y = MINIMAP_MARGIN;
+    const inset = minimapInset(this.scale);
+    this.container.x = Math.round(this.app.screen.width - this.layout.width - inset);
+    this.container.y = Math.round(inset);
   }
 
   private renderWatchtowerPreview(): void {
@@ -174,7 +188,7 @@ export class MinimapRenderer {
     const radius = minimapCircleRadius(this.layout, WATCHTOWER_REVEAL_RADIUS);
     this.watchtowerPreview
       .circle(center.x, center.y, radius)
-      .stroke({ color: PIXI.ink, width: 1, alpha: 0.7 });
+      .stroke({ color: PIXI.phosphor, width: 1, alpha: 0.7 });
     this.watchtowerPreview.visible = true;
   }
 
@@ -224,8 +238,8 @@ export class MinimapRenderer {
     this.viewportBorder.clear();
     this.viewportBorder
       .poly(outline.flatMap((p) => [p.x, p.y]))
-      .fill({ color: PIXI.ink, alpha: 0.1 })
-      .stroke({ color: PIXI.ink, width: 1, alpha: 0.6 });
+      .fill({ color: PIXI.phosphor, alpha: 0.1 })
+      .stroke({ color: PIXI.phosphor, width: 1, alpha: 0.9 });
   }
 
   private moveCameraTo(event: FederatedPointerEvent): void {

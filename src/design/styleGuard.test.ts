@@ -25,7 +25,6 @@ export const LEGACY_ALLOWLIST: string[] = [
   'src/components/StartScreen.tsx',
   'src/components/hud/BuildingPicker.tsx',
   'src/components/hud/CostList.tsx',
-  'src/components/hud/NextGoalPanel.tsx',
   'src/components/hud/ToolModeIndicator.tsx',
   'src/components/hud/bot/BotControlsPanel.tsx',
 ];
