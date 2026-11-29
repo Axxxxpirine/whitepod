@@ -9,11 +9,13 @@ import { BUILDING_SPRITE_SPECS, RESOURCE_SPRITE_SPECS } from '@/game/ui/spritePa
  */
 export function fakeWorldTextures(): WorldTextures {
   return assembleWorldTextures(
-    (draw) => {
-      const graphics = new Graphics();
-      draw(graphics);
-      graphics.destroy();
-      return new Texture();
+    {
+      create: () => new Texture(),
+      draw: (_texture, draw) => {
+        const graphics = new Graphics();
+        draw(graphics);
+        graphics.destroy();
+      },
     },
     {
       buildings: new Map(Array.from(BUILDING_SPRITE_SPECS.keys(), (typeId) => [typeId, new Texture()])),

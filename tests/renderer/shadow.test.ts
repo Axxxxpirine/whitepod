@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Container, Graphics, Texture } from 'pixi.js';
 import { SHADOW_PAD, WORLD_SHADOW_COLOR, applyWorldShadow, shadowRampLayers, shadowStamps } from '@/game/renderer/world/shadow';
-import { BELT_ITEM_SIZE, PLUG_SIZE, assembleWorldTextures, type BakeTexture } from '@/game/renderer/world/worldTextures';
+import { BELT_ITEM_SIZE, PLUG_SIZE, assembleWorldTextures, type TextureBaker } from '@/game/renderer/world/worldTextures';
 import {
   EXTRACTOR_BUILDING_TYPE_ID,
   EXTRACTOR_MK2_BUILDING_TYPE_ID,
@@ -62,17 +62,24 @@ interface Bake {
   readonly images: { image: Texture; style: number; alpha: number; dw: number; dh: number }[];
 }
 
-function recordBakes(): { bake: BakeTexture; bakes: Bake[] } {
+function recordBakes(): { bake: TextureBaker; bakes: Bake[] } {
   const bakes: Bake[] = [];
-  const bake: BakeTexture = (draw, width, height) => {
-    const graphics = new Graphics();
-    draw(graphics);
-    const images = graphics.context.instructions
-      .filter((i) => i.action === 'texture')
-      .map((i) => i.data as unknown as Bake['images'][number]);
-    bakes.push({ width, height, blendMode: graphics.blendMode, images });
-    graphics.destroy();
-    return new Texture();
+  const sizes = new Map<Texture, { width: number; height: number }>();
+  const bake: TextureBaker = {
+    create(width, height) {
+      const texture = new Texture();
+      sizes.set(texture, { width, height });
+      return texture;
+    },
+    draw(texture, draw) {
+      const graphics = new Graphics();
+      draw(graphics);
+      const images = graphics.context.instructions
+        .filter((i) => i.action === 'texture')
+        .map((i) => i.data as unknown as Bake['images'][number]);
+      bakes.push({ ...sizes.get(texture)!, blendMode: graphics.blendMode, images });
+      graphics.destroy();
+    },
   };
   return { bake, bakes };
 }

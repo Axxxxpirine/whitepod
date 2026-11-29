@@ -6,12 +6,13 @@ import { loadTerrainMaterials } from '@/game/renderer/terrainMaterials';
 import { GridRenderer } from '@/game/renderer/GridRenderer';
 import { ResourceRenderer } from '@/game/renderer/ResourceRenderer';
 import { TerrainDecalRenderer } from '@/game/renderer/TerrainDecalRenderer';
-import { BuildingRenderer } from '@/game/renderer/BuildingRenderer';
+import type { BuildingRenderer } from '@/game/renderer/BuildingRenderer';
 import { WorldLabelRenderer, type MachineLabel } from '@/game/renderer/world/WorldLabelRenderer';
 import { SelectionRenderer } from '@/game/renderer/world/SelectionRenderer';
-import { BeltRenderer } from '@/game/renderer/BeltRenderer';
-import { EnergyLinkRenderer } from '@/game/renderer/EnergyLinkRenderer';
-import { BeltFlowAnimator } from '@/game/renderer/BeltFlowAnimator';
+import type { BeltRenderer } from '@/game/renderer/BeltRenderer';
+import type { EnergyLinkRenderer } from '@/game/renderer/EnergyLinkRenderer';
+import type { BeltFlowAnimator } from '@/game/renderer/BeltFlowAnimator';
+import { createGroundRenderers } from '@/game/renderer/world/groundRenderers';
 import { buildWorldTextures, type WorldTextures } from '@/game/renderer/world/worldTextures';
 import { PlacementPreviewRenderer } from '@/game/renderer/PlacementPreviewRenderer';
 import { BuildingHighlightRenderer } from '@/game/renderer/BuildingHighlightRenderer';
@@ -307,28 +308,28 @@ export function GameCanvas() {
       gridRenderer = new GridRenderer(app, engine);
       terrainDecalRenderer = new TerrainDecalRenderer(app, engine);
       resourceRenderer = new ResourceRenderer(app, engine);
-      // Cables lie on the ground: under the buildings and the belts.
       const mouseScreenPos = { x: 0, y: 0, valid: false };
-      energyLinkRenderer = new EnergyLinkRenderer(app, engine, () => {
-        const { selectedTool, pendingEnergyLinkSource } = useGameStore.getState();
-        const isEnergyLink = selectedTool.kind === 'energy_link';
-        let mouseWorldPos: { x: number; y: number } | null = null;
-        if (isEnergyLink && pendingEnergyLinkSource !== null && mouseScreenPos.valid) {
-          const { wx, wy } = screenToWorld(engine.viewport, mouseScreenPos.x, mouseScreenPos.y);
-          mouseWorldPos = { x: wx, y: wy };
-        }
-        return {
-          mode: isEnergyLink ? 'energy_link' : 'normal',
-          pendingSourceId: isEnergyLink ? pendingEnergyLinkSource : null,
-          mouseWorldPos,
-        };
-      }, { textures: worldTextures });
-      buildingRenderer = new BuildingRenderer(app, engine, { textures: worldTextures });
-      beltRenderer = new BeltRenderer(app, engine, {
+      const ground = createGroundRenderers(app, engine, {
         textures: worldTextures,
-        movingBeltIds: () => beltFlowAnimator!.getMovingBeltIds(),
+        linkPreview: () => {
+          const { selectedTool, pendingEnergyLinkSource } = useGameStore.getState();
+          const isEnergyLink = selectedTool.kind === 'energy_link';
+          let mouseWorldPos: { x: number; y: number } | null = null;
+          if (isEnergyLink && pendingEnergyLinkSource !== null && mouseScreenPos.valid) {
+            const { wx, wy } = screenToWorld(engine.viewport, mouseScreenPos.x, mouseScreenPos.y);
+            mouseWorldPos = { x: wx, y: wy };
+          }
+          return {
+            mode: isEnergyLink ? 'energy_link' : 'normal',
+            pendingSourceId: isEnergyLink ? pendingEnergyLinkSource : null,
+            mouseWorldPos,
+          };
+        },
       });
-      beltFlowAnimator = new BeltFlowAnimator(app, engine, { textures: worldTextures });
+      energyLinkRenderer = ground.energyLinks;
+      beltRenderer = ground.belts;
+      beltFlowAnimator = ground.beltFlow;
+      buildingRenderer = ground.buildings;
       buildingHighlightRenderer = new BuildingHighlightRenderer(app, engine, () => {
         const { selectedTool } = useGameStore.getState();
         return { selectedTool };

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { clampUiScale } from '@/game/persistence/settingsStorage';
-import { MIN_EFFECTIVE_SCALE, computeEffectiveUiScale } from '@/game/ui/uiScale';
+import {
+  MIN_EFFECTIVE_SCALE,
+  MIN_TEXT_PX,
+  computeEffectiveUiScale,
+  scaledTextPx,
+} from '@/game/ui/uiScale';
 
 const base = {
   chosen: 1,
@@ -96,5 +101,15 @@ describe('computeEffectiveUiScale', () => {
     expect(computeEffectiveUiScale({ ...base, requiredWidth: 0 })).toBe(1);
     expect(computeEffectiveUiScale({ ...base, viewportHeight: -5 })).toBe(1);
     expect(computeEffectiveUiScale({ ...base, currentScale: 0 })).toBe(1);
+  });
+});
+
+describe('scaledTextPx', () => {
+  it('scales a type token and floors it at 14 px, like the CSS max(14px, …)', () => {
+    expect(MIN_TEXT_PX).toBe(14);
+    expect(scaledTextPx(15, 1.2)).toBeCloseTo(18);
+    expect(scaledTextPx(15, 1)).toBe(15);
+    expect(scaledTextPx(15, 0.8)).toBe(14);
+    expect(scaledTextPx(18, 0.78)).toBeCloseTo(14.04);
   });
 });

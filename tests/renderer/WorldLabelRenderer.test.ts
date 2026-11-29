@@ -80,14 +80,38 @@ describe('WorldLabelRenderer', () => {
     renderer.destroy();
   });
 
-  it('sizes the font from the caption token times the interface scale', () => {
+  it('sizes the font from the caption token times the interface scale, never under 14 px', () => {
     const scale = { value: 1.2 };
     const { renderer, texts } = setup(1, scale);
     renderer.render();
     expect(texts()[0].style.fontSize).toBeCloseTo(DESIGN_TOKENS.type.caption.px * 1.2);
     scale.value = 0.8;
     renderer.render();
-    expect(texts()[0].style.fontSize).toBeCloseTo(DESIGN_TOKENS.type.caption.px * 0.8);
+    // 15 px × 0.8 = 12 px: floored like the CSS max(14px, …).
+    expect(texts()[0].style.fontSize).toBe(14);
+    renderer.destroy();
+  });
+
+  it('scales the padding, light and lift with the interface scale', () => {
+    const scale = { value: 1 };
+    const { renderer, layer } = setup(2, scale);
+    const geometry = () => {
+      renderer.render();
+      const root = layer.children[0] as Container;
+      const [background, light, text] = root.children;
+      return { width: background.width, textX: text.x, textY: text.y, light: light.scale.x, y: root.y };
+    };
+    const at1 = geometry();
+    scale.value = 1.3;
+    const at13 = geometry();
+    // The fake text has no size: the box is padding, light and gap only.
+    expect(at13.width).toBeCloseTo(at1.width * 1.3);
+    expect(at13.textX).toBeCloseTo(at1.textX * 1.3);
+    expect(at13.textY).toBeCloseTo(at1.textY * 1.3);
+    expect(at13.light).toBeCloseTo(1.3);
+    // Lift in screen px, undone by the zoom: 6 px × 1.3 / 2 above the point.
+    expect(LABELS[0].y - at13.y).toBeCloseTo((6 * 1.3) / 2);
+    expect(LABELS[0].y - at1.y).toBeCloseTo(6 / 2);
     renderer.destroy();
   });
 

@@ -23,7 +23,7 @@ const PLUG_SHADOW_SIZE = PLUG_SIZE + 2 * SHADOW_PAD;
 
 export type { EnergyLinkSegment } from './world/cableGeometry';
 
-interface LinkPreviewState {
+export interface LinkPreviewState {
   readonly mode: EnergyLinkMode;
   readonly pendingSourceId: number | null;
   readonly mouseWorldPos: { x: number; y: number } | null;

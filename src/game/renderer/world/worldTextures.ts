@@ -11,7 +11,8 @@ import { SHADOW_PAD, WORLD_SHADOW_COLOR, shadowRampLayers, shadowStamps } from '
  * Procedural world textures (belts, plugs, shadows), drawn once from the world
  * tokens when the renderer starts: no image files to keep in step with the
  * tokens. The soft silhouettes of the bitmaps (buildings, items) are baked at
- * the same moment, from the loaded bitmaps.
+ * the same moment, from the loaded bitmaps. Every texture keeps its drawing, so
+ * it can be drawn again into itself when a lost GPU context comes back.
  *
  * Pieces are drawn in a TILE_SIZE box and baked at WORLD_TEXTURE_RESOLUTION
  * texels per world px (128 texels per tile), with mipmaps: crisp up to zoom 2
@@ -66,6 +67,11 @@ export interface WorldTextures {
   readonly buildingShadow: ReadonlyMap<BuildingTypeId, Texture>;
   /** Soft silhouette of each item's bitmap at `BELT_ITEM_SIZE`, plus `SHADOW_PAD` on each side. */
   readonly itemShadow: ReadonlyMap<ResourceType, Texture>;
+  /**
+   * Draws every texture again into itself (a restored GPU context comes back
+   * empty): the sprites keep the textures they hold.
+   */
+  rebake(): void;
   destroy(): void;
 }
 
@@ -75,13 +81,13 @@ export interface WorldBitmaps {
   readonly items: ReadonlyMap<ResourceType, Texture>;
 }
 
-/** Draws one piece into a `width` x `height` world px box and returns it as a texture. */
-export type BakeTexture = (
-  draw: (graphics: Graphics) => void,
-  width: number,
-  height: number,
-  quality: BakeQuality,
-) => Texture;
+/** Draws the world textures: the GPU in the game, a stand-in in tests. */
+export interface TextureBaker {
+  /** A new, empty texture for a `width` x `height` world px box. */
+  create(width: number, height: number, quality: BakeQuality): Texture;
+  /** Draws into `texture` (cleared first): once when it is made, again after a context loss. */
+  draw(texture: Texture, draw: (graphics: Graphics) => void): void;
+}
 
 const TIERS: readonly BeltTier[] = ['basic', 'fast'];
 const W = PIXI_WORLD;
@@ -294,17 +300,18 @@ function drawSilhouette(g: Graphics, source: Texture, size: number): void {
   }
 }
 
-/** Builds every world texture with `bake` (the GPU one in the game, a stand-in in tests). */
-export function assembleWorldTextures(bake: BakeTexture, bitmaps: WorldBitmaps): WorldTextures {
-  const all: Texture[] = [];
+/** Builds every world texture with `baker`, keeping each one's drawing for `rebake`. */
+export function assembleWorldTextures(baker: TextureBaker, bitmaps: WorldBitmaps): WorldTextures {
+  const all: { texture: Texture; draw: (graphics: Graphics) => void }[] = [];
   const make = (
     draw: (graphics: Graphics) => void,
     width = TILE_SIZE,
     height = TILE_SIZE,
     quality: BakeQuality = PIECE_QUALITY,
   ) => {
-    const texture = bake(draw, width, height, quality);
-    all.push(texture);
+    const texture = baker.create(width, height, quality);
+    baker.draw(texture, draw);
+    all.push({ texture, draw });
     return texture;
   };
   // One silhouette per bitmap and size: types that share their art share it.
@@ -349,8 +356,11 @@ export function assembleWorldTextures(bake: BakeTexture, bitmaps: WorldBitmaps):
     plugShadow: make(drawPlugShadow, PLUG_SIZE + 2 * SHADOW_PAD, PLUG_SIZE + 2 * SHADOW_PAD, SILHOUETTE_QUALITY),
     buildingShadow,
     itemShadow,
+    rebake() {
+      for (const { texture, draw } of all) baker.draw(texture, draw);
+    },
     destroy() {
-      for (const texture of all) texture.destroy(true);
+      for (const { texture } of all) texture.destroy(true);
       all.length = 0;
       silhouettes.clear();
       buildingShadow.clear();
@@ -359,24 +369,47 @@ export function assembleWorldTextures(bake: BakeTexture, bitmaps: WorldBitmaps):
   };
 }
 
-/** Draws the world textures on the GPU. Call once after `app.init` and the bitmap loads. */
+/** Renders the drawings into mipmapped render textures. */
+function gpuBaker(renderer: Renderer): TextureBaker {
+  return {
+    create: (width, height, quality) =>
+      RenderTexture.create({
+        width,
+        height,
+        resolution: quality.resolution,
+        antialias: quality.antialias,
+        autoGenerateMipmaps: true,
+      }),
+    draw(texture, draw) {
+      const graphics = new Graphics();
+      draw(graphics);
+      // A child, not the root of the render: its blend mode (the silhouettes' `add`) applies.
+      const root = new Container();
+      root.addChild(graphics);
+      renderer.render({ container: root, target: texture, clear: true, clearColor: [0, 0, 0, 0] });
+      texture.source.updateMipmaps();
+      root.destroy({ children: true });
+    },
+  };
+}
+
+/**
+ * Draws the world textures on the GPU. Call once after `app.init` and the bitmap loads.
+ *
+ * On a restored WebGL context Pixi uploads the bitmaps and Graphics again, but
+ * not what was rendered into a texture: those come back empty. The textures are
+ * drawn again, into themselves, on the renderer's `contextChange` (the systems
+ * joined that runner at init, so they are reset before this runs).
+ */
 export function buildWorldTextures(renderer: Renderer, bitmaps: WorldBitmaps): WorldTextures {
-  return assembleWorldTextures((draw, width, height, quality) => {
-    const graphics = new Graphics();
-    draw(graphics);
-    // A child, not the root of the render: its blend mode (the silhouettes' `add`) applies.
-    const root = new Container();
-    root.addChild(graphics);
-    const texture = RenderTexture.create({
-      width,
-      height,
-      resolution: quality.resolution,
-      antialias: quality.antialias,
-      autoGenerateMipmaps: true,
-    });
-    renderer.render({ container: root, target: texture, clear: true, clearColor: [0, 0, 0, 0] });
-    texture.source.updateMipmaps();
-    root.destroy({ children: true });
-    return texture;
-  }, bitmaps);
+  const textures = assembleWorldTextures(gpuBaker(renderer), bitmaps);
+  const restorer = { contextChange: () => textures.rebake() };
+  renderer.runners.contextChange.add(restorer);
+  return {
+    ...textures,
+    destroy() {
+      renderer.runners.contextChange.remove(restorer);
+      textures.destroy();
+    },
+  };
 }
