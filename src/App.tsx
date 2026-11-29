@@ -3,6 +3,7 @@ import { GameHUD } from '@/components/GameHUD';
 import { GameMusicController } from '@/components/GameMusicController';
 import { GameSfxController } from '@/components/GameSfxController';
 import { StartScreen } from '@/components/StartScreen';
+import { DialogHost } from '@/components/ui';
 import { useGameStore } from '@/store/useGameStore';
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
           <GameHUD />
         </>
       )}
+      <DialogHost />
       {startScreenOpen && <StartScreen key={sessionStarted ? 'live' : 'boot'} />}
     </div>
   );
