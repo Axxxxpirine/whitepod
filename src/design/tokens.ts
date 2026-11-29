@@ -62,6 +62,11 @@ export const DESIGN_TOKENS = {
     glow: '0 0 6px rgba(141, 255, 176, 0.45)',
     grain: 'repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px)',
   },
+  // Start screen backdrop, mirrored by --texture-regolith / --fog-vignette in src/index.css. Fog stops derive from --color-bg.
+  backdrop: {
+    regolith: "var(--color-screen) url('/sprites/terrain/regolith.webp') center / 480px",
+    fog: 'radial-gradient(ellipse 62% 70% at 47% 50%, transparent 55%, color-mix(in srgb, var(--color-bg) 80%, transparent) 80%, color-mix(in srgb, var(--color-bg) 97%, transparent) 100%)',
+  },
   // Stacking scale mirrored by --z-* in src/index.css. Legacy HUD/StartScreen values (z-10, z-[60]) adopt it in their tasks.
   layer: { hud: 10, screen: 60, dialog: 70 },
   // rem, mirrored by --spacing-<name> in src/index.css (Tailwind builds w-<name> from the spacing namespace).

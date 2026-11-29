@@ -74,6 +74,15 @@ describe('ui scale', () => {
   });
 });
 
+describe('backdrop', () => {
+  it('start screen backdrop tokens are declared verbatim in index.css and used by their utilities', () => {
+    expect(cssSource).toContain(`--texture-regolith: ${DESIGN_TOKENS.backdrop.regolith};`);
+    expect(cssSource).toContain(`--fog-vignette: ${DESIGN_TOKENS.backdrop.fog};`);
+    expect(cssSource).toContain('background: var(--texture-regolith);');
+    expect(cssSource).toContain('background: var(--fog-vignette);');
+  });
+});
+
 describe('elevation', () => {
   it('every elevation token is declared verbatim in index.css', () => {
     const names: Record<string, string> = {

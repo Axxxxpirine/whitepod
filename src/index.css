@@ -47,6 +47,10 @@
   --shadow-glow: 0 0 6px rgba(141, 255, 176, 0.45);
   --grain-panel: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px);
 
+  /* Start screen backdrop (DESIGN_TOKENS.backdrop). */
+  --texture-regolith: var(--color-screen) url('/sprites/terrain/regolith.webp') center / 480px;
+  --fog-vignette: radial-gradient(ellipse 62% 70% at 47% 50%, transparent 55%, color-mix(in srgb, var(--color-bg) 80%, transparent) 80%, color-mix(in srgb, var(--color-bg) 97%, transparent) 100%);
+
   /* Stacking scale (DESIGN_TOKENS.layer): the dialog sits above every screen. */
   --z-hud: 10;
   --z-screen: 60;
@@ -150,10 +154,10 @@
 
 /* Start screen backdrop: regolith terrain under a dark fog vignette (mockup console-full-screen). */
 @utility bg-regolith {
-  background: var(--color-screen) url('/sprites/terrain/regolith.webp') center / 480px;
+  background: var(--texture-regolith);
 }
 @utility bg-fog {
-  background: radial-gradient(ellipse 62% 70% at 47% 50%, transparent 55%, rgba(6, 7, 9, 0.8) 80%, rgba(6, 7, 9, 0.97) 100%);
+  background: var(--fog-vignette);
 }
 
 @utility z-hud { z-index: var(--z-hud); }
