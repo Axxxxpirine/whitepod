@@ -123,4 +123,36 @@ describe('Text and surface primitives', () => {
     expect(screen.getByTestId('k')).toHaveAttribute('data-tone', 'phosphor');
     expect(screen.getByRole('heading', { level: 3, name: 'Titre' })).toBeInTheDocument();
   });
+
+  it('Kicker keeps its size and the tone colour', () => {
+    render(
+      <>
+        <Kicker data-testid="km">a</Kicker>
+        <Kicker tone="phosphor" data-testid="kp">b</Kicker>
+      </>,
+    );
+    for (const [id, tone] of [['km', 'text-ink-muted'], ['kp', 'text-phosphor']]) {
+      const cls = screen.getByTestId(id).className;
+      expect(cls).toContain('text-kicker');
+      expect(cls).toContain(tone);
+      expect(cls).toContain('uppercase');
+      expect(cls).toContain('font-semibold');
+    }
+  });
+
+  it('Title keeps colour and size, is uppercase and overrides the legacy small caps', () => {
+    render(
+      <>
+        <Title data-testid="t1">a</Title>
+        <Title size="tipTitle" data-testid="t2">b</Title>
+      </>,
+    );
+    const t1 = screen.getByTestId('t1').className;
+    expect(t1).toContain('text-ink');
+    expect(t1).toContain('text-title');
+    expect(t1).toContain('uppercase');
+    expect(t1).toContain('[font-variant-caps:normal]');
+    expect(t1).toContain('font-mono');
+    expect(screen.getByTestId('t2').className).toContain('text-tip-title');
+  });
 });
