@@ -3,8 +3,8 @@ import { createWorldLayer } from './worldLayer';
 import type { GameEngine } from '../engine/GameEngine';
 import { GRID_HEIGHT, GRID_WIDTH, TILE_SIZE } from '../constants';
 import { PIXI } from '@/design/tokens';
-import type { TileType } from '../types';
-import { getTileColor, getTileTexture } from './TileSprite';
+import { TileType } from '../types';
+import { regolithTexture } from './terrainMaterials';
 
 /** 0xRRGGBB to the little-endian RGBA word an ImageData buffer stores. */
 function toPixel(color: number): number {
@@ -14,37 +14,13 @@ function toPixel(color: number): number {
   return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
 }
 
-/**
- * One tile of what lies over the ground colour: the regolith grain, and the
- * one-pixel seam on the right and bottom edges that separates tiles.
- *
- * The grain texture is white with darker speckles and used to tint a sprite
- * per tile (colour × brightness). Black at alpha `1 − brightness` over the
- * colour gives the same result, so a single repeated overlay replaces them.
- */
-function createTileOverlay(): Texture {
+function createGridLines(): Texture {
   const canvas = document.createElement('canvas');
-  canvas.width = TILE_SIZE;
-  canvas.height = TILE_SIZE;
+  canvas.width = canvas.height = TILE_SIZE;
   const ctx = canvas.getContext('2d')!;
-  const drawn = TILE_SIZE - 1;
-  ctx.drawImage(getTileTexture().source.resource as CanvasImageSource, 0, 0, drawn, drawn);
-
-  const image = ctx.getImageData(0, 0, TILE_SIZE, TILE_SIZE);
-  const seam = [(PIXI.bg >> 16) & 0xff, (PIXI.bg >> 8) & 0xff, PIXI.bg & 0xff];
-  for (let y = 0; y < TILE_SIZE; y++) {
-    for (let x = 0; x < TILE_SIZE; x++) {
-      const offset = (y * TILE_SIZE + x) * 4;
-      if (x >= drawn || y >= drawn) {
-        image.data.set([...seam, 255], offset);
-      } else {
-        const brightness = image.data[offset]!;
-        image.data.set([0, 0, 0, 255 - brightness], offset);
-      }
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-
+  ctx.fillStyle = '#' + PIXI.bg.toString(16).padStart(6, '0');
+  ctx.fillRect(0, TILE_SIZE - 1, TILE_SIZE, 1);
+  ctx.fillRect(TILE_SIZE - 1, 0, 1, TILE_SIZE);
   const texture = Texture.from(canvas);
   // Zoomed out, a tile is a few pixels wide: mipmaps average the seam instead of letting it flicker.
   texture.source.autoGenerateMipmaps = true;
@@ -53,12 +29,7 @@ function createTileOverlay(): Texture {
   return texture;
 }
 
-/**
- * The ground: one texture with a texel per tile (its colour), stretched over
- * the map, under one repeated overlay for the grain and the seams. It used to
- * be a tinted sprite per visible tile, tens of thousands when zoomed out,
- * re-pooled on every tile the camera crossed.
- */
+/** Three batched layers: tile colours, continuous lunar dust and the placement grid. */
 export class GridRenderer {
   private readonly tileContainer: Container;
   private readonly engine: GameEngine;
@@ -68,6 +39,7 @@ export class GridRenderer {
   private readonly pixels: Uint32Array;
   private readonly colors: Texture;
   private readonly overlay: Texture;
+  private readonly lines: TilingSprite;
 
   constructor(app: Application, engine: GameEngine) {
     this.engine = engine;
@@ -87,15 +59,20 @@ export class GridRenderer {
     ground.scale.set(TILE_SIZE);
     this.tileContainer.addChild(ground);
 
-    this.overlay = createTileOverlay();
-    this.tileContainer.addChild(
-      new TilingSprite({ texture: this.overlay, width: GRID_WIDTH * TILE_SIZE, height: GRID_HEIGHT * TILE_SIZE }),
-    );
+    const extent = { width: GRID_WIDTH * TILE_SIZE, height: GRID_HEIGHT * TILE_SIZE };
+    const soil = new TilingSprite({ texture: regolithTexture(), ...extent });
+    soil.alpha = 0.56;
+    soil.tileScale.set(0.75);
+    this.tileContainer.addChild(soil);
+    this.overlay = createGridLines();
+    this.lines = new TilingSprite({ texture: this.overlay, ...extent });
+    this.tileContainer.addChild(this.lines);
 
     app.stage.addChild(this.tileContainer);
   }
 
-  render(): void {
+  render(placing: boolean): void {
+    this.lines.alpha = placing ? 0.45 : 0.17;
     const { viewport, grid } = this.engine;
 
     // Update container transform to apply camera
@@ -123,7 +100,8 @@ export class GridRenderer {
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         const index = ty * GRID_WIDTH + tx;
-        this.pixels[index] = toPixel(getTileColor(grid.tileType[index] as TileType, tx, ty));
+        const tint = grid.tileType[index] === TileType.Water ? 0x123044 : PIXI.gridTile;
+        this.pixels[index] = toPixel(tint);
       }
     }
     this.ctx.putImageData(this.image, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);

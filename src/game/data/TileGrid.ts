@@ -22,6 +22,7 @@ export class TileGrid {
   private dirtyRegion: DirtyRegion | null = null;
   private onChange: TileGridChangeListener | null;
   fogVersion = 0;
+  terrainVersion = 0;
   /** Changes whenever what a tile shows changes (type, deposit, fog): what the minimap redraws on. */
   revision = 0;
 
@@ -46,6 +47,7 @@ export class TileGrid {
   setType(x: number, y: number, type: TileType): void {
     if (!isInBounds(x, y)) return;
     this.tileType[toIndex(x, y)] = type;
+    this.terrainVersion++;
     this.markDirty(x, y);
     this.revision++;
     this.onChange?.();
@@ -71,6 +73,11 @@ export class TileGrid {
 
   fill(type: TileType): void {
     this.tileType.fill(type);
+    this.noteTerrainRegenerated();
+  }
+
+  noteTerrainRegenerated(): void {
+    this.terrainVersion++;
     this.markDirty(0, 0);
     this.markDirty(GRID_WIDTH - 1, GRID_HEIGHT - 1);
     this.revision++;
@@ -88,8 +95,9 @@ export class TileGrid {
     if (w > 0 && h > 0) {
       this.markDirty(x0, y0);
       this.markDirty(x0 + w - 1, y0 + h - 1);
+      this.terrainVersion++;
       this.revision++;
-    this.onChange?.();
+      this.onChange?.();
     }
   }
 

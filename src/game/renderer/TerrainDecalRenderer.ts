@@ -1,48 +1,20 @@
 import { Container, Sprite, type Application } from 'pixi.js';
 import { createWorldLayer } from './worldLayer';
-import { GRID_WIDTH, TILE_SIZE } from '../constants';
+import { GRID_HEIGHT, GRID_WIDTH, TILE_SIZE } from '../constants';
 import type { GameEngine } from '../engine/GameEngine';
 import { TileType } from '../types';
-import { getTerrainDecalTexture } from './TileSprite';
-import { TERRAIN_DECAL_SPECS } from '../ui/spritePaths';
+import { rockTexture } from './terrainMaterials';
 import { forEachTileEntering } from './visibleTiles';
 
-type TerrainDecalKey = keyof typeof TERRAIN_DECAL_SPECS;
-
-const DECAL_WIDTH = TILE_SIZE * 2.2;
-const DECAL_HEIGHT = TILE_SIZE * 1.45;
-const DECAL_ALPHA = 0.48;
-const CULL_STRIDE = 4;
-
-function hashTile(x: number, y: number, salt: number): number {
-  let h = (x * 374761393 + y * 668265263 + salt * 1442695041) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-function chooseDecal(tileType: TileType, x: number, y: number): TerrainDecalKey | null {
-  if (tileType === TileType.Water || tileType === TileType.Empty) return null;
-  if ((x + y * GRID_WIDTH) % CULL_STRIDE !== 0) return null;
-
-  const roll = hashTile(x, y, 17);
-  if (tileType === TileType.Rock) {
-    if (roll < 0.16) return 'rockSeam';
-    if (roll < 0.24) return 'regolithScatter';
-    return null;
-  }
-
-  if (roll < 0.035) return 'crater';
-  if (roll < 0.08) return 'regolithScatter';
-  if (roll < 0.105) return 'depositOverlay';
-  return null;
-}
+const EMPTY_RANGE = { x0: -1, y0: -1, x1: -1, y1: -1 };
 
 export class TerrainDecalRenderer {
   private readonly container: Container;
   private readonly spritePool: Sprite[] = [];
   private readonly activeSprites: Map<number, Sprite> = new Map();
   private readonly engine: GameEngine;
-  private lastRange = { x0: -1, y0: -1, x1: -1, y1: -1 };
+  private lastRange = EMPTY_RANGE;
+  private terrainVersion = -1;
 
   constructor(app: Application, engine: GameEngine) {
     this.engine = engine;
@@ -64,12 +36,13 @@ export class TerrainDecalRenderer {
       range.x1 !== this.lastRange.x1 ||
       range.y1 !== this.lastRange.y1;
 
-    if (!rangeChanged) return;
+    const changed = this.terrainVersion !== grid.terrainVersion;
+    if (!changed && !rangeChanged) return;
 
     for (const [index, sprite] of this.activeSprites) {
       const tx = index % GRID_WIDTH;
       const ty = Math.floor(index / GRID_WIDTH);
-      if (tx < range.x0 || tx > range.x1 || ty < range.y0 || ty > range.y1) {
+      if (grid.tileType[index] !== TileType.Rock || tx < range.x0 || tx > range.x1 || ty < range.y0 || ty > range.y1) {
         this.container.removeChild(sprite);
         sprite.visible = false;
         this.spritePool.push(sprite);
@@ -77,34 +50,30 @@ export class TerrainDecalRenderer {
       }
     }
 
-    forEachTileEntering(this.lastRange, range, (tx, ty) => {
-      const index = ty * GRID_WIDTH + tx;
-      if (this.activeSprites.has(index)) return;
-
-      const decalKey = chooseDecal(grid.tileType[index] as TileType, tx, ty);
-      if (!decalKey) return;
-
-      const texture = getTerrainDecalTexture(decalKey);
-      if (!texture) return;
-
-      const sprite = this.acquireSprite();
-      sprite.texture = texture;
-      sprite.x = tx * TILE_SIZE + TILE_SIZE / 2;
-      sprite.y = ty * TILE_SIZE + TILE_SIZE / 2;
-      sprite.rotation = (hashTile(tx, ty, 41) - 0.5) * 0.18;
-      sprite.alpha = DECAL_ALPHA;
-      this.container.addChild(sprite);
-      this.activeSprites.set(index, sprite);
+    forEachTileEntering(changed ? EMPTY_RANGE : this.lastRange, range, (x, y) => {
+      const index = y * GRID_WIDTH + x;
+      if (grid.tileType[index] !== TileType.Rock) return;
+      let mask = 0;
+      if (y === 0 || grid.tileType[index - GRID_WIDTH] !== TileType.Rock) mask |= 1;
+      if (x === GRID_WIDTH - 1 || grid.tileType[index + 1] !== TileType.Rock) mask |= 2;
+      if (y === GRID_HEIGHT - 1 || grid.tileType[index + GRID_WIDTH] !== TileType.Rock) mask |= 4;
+      if (x === 0 || grid.tileType[index - 1] !== TileType.Rock) mask |= 8;
+      let sprite = this.activeSprites.get(index);
+      if (!sprite) {
+        sprite = this.acquireSprite();
+        this.activeSprites.set(index, sprite);
+        this.container.addChild(sprite);
+      }
+      sprite.texture = rockTexture(x, y, mask);
+      sprite.width = sprite.height = TILE_SIZE;
+      sprite.position.set(x * TILE_SIZE, y * TILE_SIZE);
     });
-
+    this.terrainVersion = grid.terrainVersion;
     this.lastRange = { ...range };
   }
 
   private acquireSprite(): Sprite {
     const sprite = this.spritePool.pop() ?? new Sprite();
-    sprite.anchor.set(0.5, 0.5);
-    sprite.width = DECAL_WIDTH;
-    sprite.height = DECAL_HEIGHT;
     sprite.visible = true;
     return sprite;
   }

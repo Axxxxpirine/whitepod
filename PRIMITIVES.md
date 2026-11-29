@@ -16,6 +16,10 @@ For now, these primitives are accessible in two practical ways:
 
 This is not yet a formal scenario DSL. It is the operational contract of the current engine API.
 
+### Lunar terrain and collection sites
+
+A generated map uses its seed for repeatable ridges of impassable Rock. Ground around the starting hub, deposits and existing buildings stays flat. Belts take ordinary four-neighbour paths through passes. A building requires eligible terrain across its entire footprint. Loading a saved world uses its stored tile types. The **Vallée basaltique** sandbox scenario has an extractor and converter on opposite sides of a ridge.
+
 ## Core Model
 
 The engine works on a tile grid and exposes state-changing primitives over:

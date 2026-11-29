@@ -1,3 +1,4 @@
+import { generateLunarValley } from './generators/generateLunarValley';
 import { generateSimpleScenario } from './generators/generateSimpleScenario';
 import { generateMediumScenario } from './generators/generateMediumScenario';
 import { generateComplexScenario } from './generators/generateComplexScenario';
@@ -28,6 +29,12 @@ const generators = [
     label: 'Tout construire',
     description: 'Complete pipeline: all 4 converters + all 5 synthesizers. All 12 resource types produced.',
     generate: generateBuildAllScenario,
+  },
+  {
+    id: 'lunar-valley',
+    label: 'Vallée basaltique',
+    description: 'Une ligne de régolithe contourne une crête de basalte. Construisez sur les replats.',
+    generate: generateLunarValley,
   },
 ] as const satisfies readonly ScenarioGeneratorDefinition[];
 

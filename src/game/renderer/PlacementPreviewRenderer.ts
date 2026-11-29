@@ -114,6 +114,15 @@ export class PlacementPreviewRenderer {
 
       const type = getBuildingType(preview.buildingTypeId);
       if (type) {
+        if (!preview.isValid) {
+          for (const tile of this.engine.buildings.footprintTiles(preview.origin, type.footprint)) {
+            if (!tile.inBounds || !this.engine.grid.isRevealed(tile.x, tile.y)) continue;
+            if (!type.allowedTiles.includes(this.engine.getTileAt(tile.x, tile.y))) {
+              this.previewGraphic.rect(tile.x * TILE_SIZE + 1, tile.y * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2)
+                .fill({ color: INVALID_FILL, alpha: 0.42 }).stroke({ color: INVALID_STROKE, width: 2 });
+            }
+          }
+        }
         drawBuildingPortMarkers(this.previewGraphic, {
           id: 0,
           typeId: preview.buildingTypeId,

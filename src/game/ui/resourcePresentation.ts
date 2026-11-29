@@ -42,5 +42,5 @@ export function getResourceSprite(type: ResourceTypeValue): string | undefined {
 }
 
 function resourceSprite(type: ResourceTypeValue): string {
-  return RESOURCE_SPRITE_PATHS.get(type) ?? 'sprites/regolith.png';
+  return RESOURCE_SPRITE_PATHS.get(type) ?? RESOURCE_SPRITE_PATHS.get(ResourceType.Regolith)!;
 }

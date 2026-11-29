@@ -39,8 +39,6 @@ const DEFAULT_CONFIGS: readonly ResourceConfig[] = [
   },
 ];
 
-const ELIGIBLE_TILES = new Set<TileType>([TileType.Ground, TileType.Rock]);
-
 function shuffleInPlace<T>(items: T[], rng: () => number): void {
   for (let i = items.length - 1; i > 0; i--) {
     const j = (rng() * (i + 1)) | 0;
@@ -85,7 +83,7 @@ function tryPlacePair(
 
     const index = toIndex(nx, ny);
     if (grid.resourceType[index] !== ResourceType.None) continue;
-    if (!ELIGIBLE_TILES.has(grid.tileType[index] as TileType)) continue;
+    if (grid.tileType[index] !== TileType.Ground) continue;
 
     grid.resourceType[index] = resourceType;
     grid.resourceAmount[index] = RESOURCE_DEPOSIT_AMOUNT;
@@ -116,7 +114,7 @@ export function generateResources(grid: TileGrid, seed: number): void {
       const { x, y } = toCoord(index);
 
       if (grid.resourceType[index] !== ResourceType.None) continue;
-      if (!ELIGIBLE_TILES.has(grid.tileType[index] as TileType)) continue;
+      if (grid.tileType[index] !== TileType.Ground) continue;
       if (blockedOrigins[index] !== 0) continue;
 
       grid.resourceType[index] = config.type;

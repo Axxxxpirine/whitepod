@@ -4,8 +4,8 @@ import { GameEngine } from '@/game/engine/GameEngine';
 import { TerrainDecalRenderer } from '@/game/renderer/TerrainDecalRenderer';
 import { TileType } from '@/game/types';
 
-vi.mock('@/game/renderer/TileSprite', () => ({
-  getTerrainDecalTexture: () => Texture.WHITE,
+vi.mock('@/game/renderer/terrainMaterials', () => ({
+  rockTexture: () => Texture.WHITE,
 }));
 
 type TerrainDecalRendererTestApi = {
@@ -15,7 +15,7 @@ type TerrainDecalRendererTestApi = {
 describe('TerrainDecalRenderer', () => {
   it('shows after any camera path what a renderer opened at that spot shows', () => {
     const engine = new GameEngine(800, 600);
-    engine.grid.fill(TileType.Ground);
+    engine.grid.fill(TileType.Rock);
     const stage = { stage: new Container() } as unknown as Application;
     const travelling = new TerrainDecalRenderer(stage, engine);
     const keys = (renderer: TerrainDecalRenderer) =>

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BUILDING_SPRITE_PATHS, RESOURCE_SPRITE_PATHS } from '@/game/ui/spritePaths';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
@@ -134,5 +135,21 @@ describe('RTS sprites', () => {
 
   it.each(sprites)('%s ends in drawn edges, not a straight cut', (sprite) => {
     expect(flatCuts(readRgbaPng(join(SPRITES, sprite)))).toEqual([]);
+  });
+});
+
+describe('active overhead assets', () => {
+  const buildings = [...new Set(BUILDING_SPRITE_PATHS.values())];
+  const looseArt = [...RESOURCE_SPRITE_PATHS.values()];
+
+  it.each([...buildings, ...looseArt])('%s loads as a square transparent sprite', (path) => {
+    const image = readRgbaPng(join(process.cwd(), 'public', path));
+    expect(image.width).toBe(image.height);
+    expect(image.alpha(0, 0)).toBeLessThanOrEqual(OPAQUE);
+    expect(image.width).toBeGreaterThanOrEqual(32);
+  });
+
+  it.each(looseArt)('%s has clear padding around its silhouette', (path) => {
+    expect(edgesTouched(readRgbaPng(join(process.cwd(), 'public', path)))).toEqual([]);
   });
 });
