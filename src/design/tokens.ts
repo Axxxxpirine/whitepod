@@ -31,6 +31,8 @@ export const DESIGN_TOKENS = {
     gridTile: hex('#181A1F'),
     gridLine: hex('#2A3038'),
   },
+  // Mirrored by --font-sans in src/index.css; the Pixi bitmap fonts bake from it.
+  fontFamily: { sans: '"IBM Plex Sans Condensed", ui-sans-serif, system-ui, sans-serif' },
   // px at 100 % UI scale. CSS side: --text-<name>: max(14px, <px/16>rem), so the floor holds at any scale.
   type: {
     kicker: { px: 14, family: 'sans' },

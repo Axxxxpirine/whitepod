@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { getMachineLightAlpha, getMachineStatus, type MachineStatusInput } from '@/game/ui/machineStatus';
+import { GameEngine } from '@/game/engine/GameEngine';
+import { ResourceType, TileType } from '@/game/types';
+import { getMachineLightAlpha, getMachineStatus, readMachineStatus, type MachineStatusInput } from '@/game/ui/machineStatus';
 
 const calm: MachineStatusInput = {
   powerState: 'powered',
@@ -66,5 +68,45 @@ describe('getMachineLightAlpha', () => {
     expect(getMachineLightAlpha('waiting', 777)).toBe(1);
     expect(getMachineLightAlpha('error', 777)).toBe(1);
     expect(getMachineLightAlpha('off', 777)).toBe(0);
+  });
+});
+
+describe('readMachineStatus', () => {
+  function makeEngine() {
+    const engine = new GameEngine(640, 480);
+    engine.grid.fill(TileType.Ground);
+    engine.grid.revealAll();
+    return engine;
+  }
+
+  it('calls an unlinked processor without a recipe unpowered, like the map does', () => {
+    const engine = makeEngine();
+    const id = engine.placeBuilding('converter_basic', { x: 6, y: 6 })!;
+    expect(readMachineStatus(engine, id)).toEqual({ light: 'warn', tag: 'Sans énergie' });
+  });
+
+  it('runs a powered extractor on a deposit', () => {
+    const engine = makeEngine();
+    engine.grid.setResource(6, 6, ResourceType.Regolith);
+    const id = engine.placeBuilding('extractor_basic', { x: 6, y: 6 })!;
+    engine.getBuildingPowerState = () => 'powered';
+    engine.getDepositRemaining = () => 50;
+    expect(readMachineStatus(engine, id)).toEqual({ light: 'ok', tag: null });
+  });
+
+  it('waits when a powered processor misses its input', () => {
+    const engine = makeEngine();
+    const id = engine.placeBuilding('converter_basic', { x: 6, y: 6 })!;
+    engine.setProcessorRecipe(id, 'iron_oxide');
+    engine.getBuildingPowerState = () => 'powered';
+    engine.getProcessorLogisticsStatus = () => ({ badInput: false, missingInput: true, blockedOutput: false, assignments: [] });
+    expect(readMachineStatus(engine, id)).toEqual({ light: 'waiting', tag: null });
+  });
+
+  it('leaves a powered processor without a recipe off', () => {
+    const engine = makeEngine();
+    const id = engine.placeBuilding('converter_basic', { x: 6, y: 6 })!;
+    engine.getBuildingPowerState = () => 'powered';
+    expect(readMachineStatus(engine, id)).toEqual({ light: 'off', tag: null });
   });
 });

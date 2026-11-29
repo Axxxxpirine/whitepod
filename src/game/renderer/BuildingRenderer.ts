@@ -13,8 +13,6 @@ import {
   EXTRACTOR_MK2_BUILDING_TYPE_ID,
   getBuildingType,
   isBeltTypeId,
-  isExtractorTypeId,
-  isProcessorTypeId,
 } from '../data/buildingCatalog';
 import type { GameEngine } from '../engine/GameEngine';
 import type { Building } from '../types';
@@ -25,7 +23,7 @@ import { getLightAnchor } from '../ui/spritePaths';
 import {
   MACHINE_LIGHT_COLOR,
   getMachineLightAlpha,
-  getMachineStatus,
+  readMachineStatus,
   type MachineLight,
 } from '../ui/machineStatus';
 import type { MachineLabel } from './world/WorldLabelRenderer';
@@ -167,15 +165,7 @@ export class BuildingRenderer {
         portMarker.visible = true;
       }
 
-      const isProducer =
-        (isExtractorTypeId(building.typeId) || isProcessorTypeId(building.typeId)) &&
-        this.engine.getProducerResourceType(building.id) !== null;
-      const status = getMachineStatus({
-        powerState: this.engine.getBuildingPowerState(building.id),
-        logistics: this.engine.getProcessorLogisticsStatus(building.id),
-        depositRemaining: this.engine.getDepositRemaining(building.id),
-        isProducer,
-      });
+      const status = readMachineStatus(this.engine, building.id);
       const anchor = getLightAnchor(building.typeId);
       const lightX = (building.origin.x + type.footprint.w * anchor.x) * TILE_SIZE;
       const lightY = (building.origin.y + type.footprint.h * anchor.y) * TILE_SIZE;

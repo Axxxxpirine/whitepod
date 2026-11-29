@@ -1,4 +1,6 @@
 import { PIXI } from '@/design/tokens';
+import { isExtractorTypeId, isProcessorTypeId } from '../data/buildingCatalog';
+import type { GameEngine } from '../engine/GameEngine';
 import type { PowerState } from '../types';
 
 export type MachineLight = 'ok' | 'waiting' | 'warn' | 'error' | 'off';
@@ -61,4 +63,23 @@ export function getMachineLightAlpha(light: MachineLight, nowMs: number): number
     case 'off':
       return 0;
   }
+}
+
+/**
+ * Status of a building read from the engine. The only place the inputs are
+ * assembled, so the map and the inspector cannot disagree: a producer is an
+ * extractor, or a machine with a recipe (it has something to output).
+ */
+export function readMachineStatus(engine: GameEngine, buildingId: number): MachineStatus {
+  const building = engine.getBuildings().get(buildingId);
+  const isProducer =
+    !!building &&
+    (isExtractorTypeId(building.typeId) || isProcessorTypeId(building.typeId)) &&
+    engine.getProducerResourceType(buildingId) !== null;
+  return getMachineStatus({
+    powerState: engine.getBuildingPowerState(buildingId),
+    logistics: engine.getProcessorLogisticsStatus(buildingId),
+    depositRemaining: engine.getDepositRemaining(buildingId),
+    isProducer,
+  });
 }

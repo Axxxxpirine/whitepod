@@ -14,7 +14,8 @@ export interface MachineLabel {
 }
 
 const FONT_NAME = 'WhitepodMapTag';
-const FONT_FAMILY = '"IBM Plex Sans Condensed", ui-sans-serif, system-ui, sans-serif';
+const FONT_FAMILY = DESIGN_TOKENS.fontFamily.sans;
+const FONT_WEIGHT = '500';
 // Glyphs are baked big and scaled down: sharp at every interface scale.
 const FONT_BAKE_PX = 40;
 const FONT_CHARS = [['a', 'z'], ['A', 'Z'], ['0', '9'], ' .,:;!?\'’-–/()%+éèêëàâçùûôîïÉÈÀÇ'];
@@ -26,14 +27,38 @@ const LIGHT_RADIUS = 3;
 const LIFT = 6;
 
 let fontInstalled = false;
-function ensureFont(): void {
-  if (fontInstalled) return;
+/** Bumped each time the font is baked again: views built on the old one are rebuilt. */
+let fontGeneration = 0;
+
+function bakeFont(): void {
+  if (fontInstalled) BitmapFont.uninstall(FONT_NAME);
   BitmapFont.install({
     name: FONT_NAME,
-    style: { fontFamily: FONT_FAMILY, fontSize: FONT_BAKE_PX, fill: 0xffffff, fontWeight: '500' },
+    style: { fontFamily: FONT_FAMILY, fontSize: FONT_BAKE_PX, fill: 0xffffff, fontWeight: FONT_WEIGHT },
     chars: FONT_CHARS,
   });
   fontInstalled = true;
+  fontGeneration++;
+}
+
+/**
+ * Bakes the glyphs on first use. If the web font is not there yet the first
+ * bake uses the fallback, so the exact weight is loaded and baked again once.
+ */
+function ensureFont(): void {
+  if (fontInstalled) return;
+  const fonts = typeof document === 'undefined' ? undefined : document.fonts;
+  const spec = `${FONT_WEIGHT} ${FONT_BAKE_PX}px ${FONT_FAMILY}`;
+  const alreadyLoaded = !!fonts && fonts.check(spec);
+  bakeFont();
+  if (!fonts || alreadyLoaded) return;
+  void fonts.load(spec).then(bakeFont, () => {});
+}
+
+/** Test seam: forget the baked font. */
+export function resetLabelFontForTests(): void {
+  fontInstalled = false;
+  fontGeneration = 0;
 }
 
 interface LabelView {
@@ -55,6 +80,7 @@ export class WorldLabelRenderer {
   private readonly views = new Map<number, LabelView>();
   private readonly pool: LabelView[] = [];
   private readonly seen = new Set<number>();
+  private builtOn = -1;
 
   private readonly engine: GameEngine;
   private readonly getLabels: () => readonly MachineLabel[];
@@ -80,6 +106,7 @@ export class WorldLabelRenderer {
     if (!show) return;
 
     ensureFont();
+    if (fontGeneration !== this.builtOn) this.dropViews();
     this.layer.x = -viewport.centerX * viewport.zoom + viewport.screenWidth / 2;
     this.layer.y = -viewport.centerY * viewport.zoom + viewport.screenHeight / 2;
     this.layer.scale.set(viewport.zoom);
@@ -107,6 +134,15 @@ export class WorldLabelRenderer {
       this.pool.push(view);
       this.views.delete(id);
     }
+  }
+
+  /** The font was baked again: build the texts anew so they pick up the new glyphs. */
+  private dropViews(): void {
+    for (const view of this.views.values()) view.root.destroy({ children: true });
+    for (const view of this.pool) view.root.destroy({ children: true });
+    this.views.clear();
+    this.pool.length = 0;
+    this.builtOn = fontGeneration;
   }
 
   private layout(view: LabelView, label: MachineLabel, fontSize: number): void {

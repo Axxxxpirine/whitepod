@@ -1,8 +1,9 @@
 import { BitmapText, Container, type Application } from 'pixi.js';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GameEngine } from '@/game/engine/GameEngine';
 import { TILE_SIZE } from '@/game/constants';
-import { WorldLabelRenderer, type MachineLabel } from '@/game/renderer/world/WorldLabelRenderer';
+import { WorldLabelRenderer, resetLabelFontForTests, type MachineLabel } from '@/game/renderer/world/WorldLabelRenderer';
+import { BitmapFont } from 'pixi.js';
 import { DESIGN_TOKENS } from '@/design/tokens';
 
 // jsdom has no 2D canvas to bake a bitmap font on, nor to measure it.
@@ -17,8 +18,22 @@ vi.mock('pixi.js', async (importOriginal) => {
       this.style = opts.style;
     }
   }
-  return { ...actual, BitmapText: FakeBitmapText, BitmapFont: { ...actual.BitmapFont, install: vi.fn() } };
+  return { ...actual, BitmapText: FakeBitmapText, BitmapFont: { ...actual.BitmapFont, install: vi.fn(), uninstall: vi.fn() } };
 });
+
+afterEach(() => {
+  resetLabelFontForTests();
+  vi.mocked(BitmapFont.install).mockClear();
+  vi.mocked(BitmapFont.uninstall).mockClear();
+  Reflect.deleteProperty(document, 'fonts');
+});
+
+function stubFonts(loaded: boolean) {
+  let finish!: () => void;
+  const load = vi.fn(() => new Promise<unknown[]>((resolve) => { finish = () => resolve([]); }));
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { check: () => loaded, load } });
+  return { load, finish: () => finish() };
+}
 
 const LABELS: MachineLabel[] = [{ id: 1, x: 6 * TILE_SIZE, y: 4 * TILE_SIZE, tag: 'Sans énergie', light: 'warn' }];
 
@@ -84,6 +99,43 @@ describe('WorldLabelRenderer', () => {
     labels.length = 0;
     renderer.render();
     expect(layer.children.filter((c) => c.visible)).toHaveLength(0);
+    renderer.destroy();
+  });
+
+  it('bakes the font from the sans token and weight, once', () => {
+    const { renderer } = setup(1);
+    renderer.render();
+    renderer.render();
+    expect(BitmapFont.install).toHaveBeenCalledTimes(1);
+    const options = vi.mocked(BitmapFont.install).mock.calls[0][0] as { style: { fontFamily: string; fontWeight: string } };
+    expect(options.style.fontFamily).toBe(DESIGN_TOKENS.fontFamily.sans);
+    expect(options.style.fontWeight).toBe('500');
+    renderer.destroy();
+  });
+
+  it('loads the exact weight and bakes again once the web font arrives', async () => {
+    const fonts = stubFonts(false);
+    const { renderer, texts } = setup(1);
+    renderer.render();
+    const before = texts()[0];
+    expect(fonts.load).toHaveBeenCalledWith(`500 40px ${DESIGN_TOKENS.fontFamily.sans}`);
+    fonts.finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(BitmapFont.uninstall).toHaveBeenCalledTimes(1);
+    expect(BitmapFont.install).toHaveBeenCalledTimes(2);
+    renderer.render();
+    expect(texts()).toHaveLength(1);
+    expect(texts()[0]).not.toBe(before);
+    renderer.destroy();
+  });
+
+  it('bakes once when the web font is already loaded', () => {
+    const fonts = stubFonts(true);
+    const { renderer } = setup(1);
+    renderer.render();
+    expect(fonts.load).not.toHaveBeenCalled();
+    expect(BitmapFont.install).toHaveBeenCalledTimes(1);
     renderer.destroy();
   });
 });

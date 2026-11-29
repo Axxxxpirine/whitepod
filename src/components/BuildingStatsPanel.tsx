@@ -26,7 +26,7 @@ import { resolveBeltFlow } from '@/game/flow/resolveBeltFlow';
 import { formatAmount } from '@/game/ui/depositPresentation';
 import { energyInClockHours, formatEnergy, formatRate } from '@/game/ui/numberPresentation';
 import { BeltFlowStats } from './BeltFlowStats';
-import { getMachineStatus, type MachineStatus } from '@/game/ui/machineStatus';
+import { readMachineStatus, type MachineStatus } from '@/game/ui/machineStatus';
 import { InspectorRow, StatusChip, type InspectorTone } from './hud/InspectorPanel';
 import { Icon, Kicker, ProgressBar, Readout, Screen } from './ui';
 
@@ -159,12 +159,7 @@ export const BuildingStatsPanel = memo(function BuildingStatsPanel({ building, e
     const activeRecipe = recipes.find((recipe) => recipe.id === activeRecipeId) ?? null;
     const logistics = engine.getProcessorLogisticsStatus(building.id);
     const power = powerStatus(engine, building.id);
-    const machineStatus = getMachineStatus({
-      powerState: engine.getBuildingPowerState(building.id),
-      logistics,
-      depositRemaining: null,
-      isProducer: activeRecipe !== null,
-    });
+    const machineStatus = readMachineStatus(engine, building.id);
 
     const input = !activeRecipe
       ? { value: '—', tone: 'default' as InspectorTone }
@@ -194,7 +189,7 @@ export const BuildingStatsPanel = memo(function BuildingStatsPanel({ building, e
         <InspectorRow label="Entrée" value={input.value} tone={input.tone} />
         <InspectorRow label="Sortie" value={output.value} tone={output.tone} />
         <InspectorRow label="Énergie" value={power.label} tone={power.tone} />
-        <ProcessorStatus hasRecipe={activeRecipe !== null} status={machineStatus} />
+        <ProcessorStatus status={machineStatus} />
         <div className="flex flex-col gap-2">
           <Kicker>Recette</Kicker>
           <div role="group" aria-label="Recettes" className="grid grid-cols-3 gap-2">
@@ -236,14 +231,13 @@ function powerStatus(engine: GameEngine, buildingId: number): { isPowered: boole
 }
 
 /** What the machine is doing: the same reading as its light on the map. */
-function ProcessorStatus({ hasRecipe, status }: { hasRecipe: boolean; status: MachineStatus }) {
-  if (!hasRecipe) return <StatusChip tone="off">Inactif</StatusChip>;
+function ProcessorStatus({ status }: { status: MachineStatus }) {
   if (status.tag !== null) {
     return <StatusChip tone={status.light === 'error' ? 'error' : 'warn'}>{status.tag}</StatusChip>;
   }
   if (status.light === 'waiting') return <StatusChip tone="warn">En attente d’entrée</StatusChip>;
   if (status.light === 'ok') return <StatusChip tone="ok">En marche</StatusChip>;
-  return <StatusChip tone="off">À l’arrêt</StatusChip>;
+  return <StatusChip tone="off">Inactif</StatusChip>;
 }
 
 /** Inputs → output of the recipe in progress, with its output rate. */

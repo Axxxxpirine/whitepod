@@ -118,11 +118,21 @@ describe('BuildingStatsPanel', () => {
     expect(screen.getByText('Énergie')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /Recette active/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Inactif');
-    expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'off');
+    // No network: the map blinks "Sans énergie", so the chip says the same.
+    expect(screen.getByRole('status')).toHaveTextContent('Sans énergie');
+    expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'warn');
     const row = (label: string) => screen.getByText(label).parentElement!;
     expect(row('Entrée')).toHaveTextContent('—');
     expect(row('Sortie')).toHaveTextContent('—');
+  });
+
+  it('says Inactif for a powered processor with no recipe', () => {
+    const engine = makeEngine();
+    const id = engine.placeBuilding('converter_basic', { x: 14, y: 14 })!;
+    engine.getBuildingPowerState = () => 'powered';
+    render(<BuildingStatsPanel building={engine.getBuildings().get(id)!} engine={engine} worldTick={0} energyVersion={0} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Inactif');
+    expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'off');
   });
 
   describe('processor status', () => {
