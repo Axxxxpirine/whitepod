@@ -19,7 +19,7 @@ Jeu de gestion et d'optimisation industrielle sur grille. Le joueur incarne l'ar
 
 - [`README.md`](./README.md) — setup, commandes npm, reference de l'API moteur (`window.engine`), structure du projet.
 - [`PRIMITIVES.md`](./PRIMITIVES.md) — contrat operationnel des primitives de jeu (scenarios, tests de regression, solveurs).
-- [`DESIGN.md`](./DESIGN.md) — source de verite du design system "Architect's Drawing Board" (tokens, typographie, espacement, decisions log).
+- [`DESIGN.md`](./DESIGN.md) — source de verite du design system "Mission Console" (tokens, typographie, espacement, decisions log).
 - [`CHANGELOG.md`](./CHANGELOG.md) — historique des versions.
 - [`ROADMAP.md`](./ROADMAP.md) — vision et phases jusqu'a la 1.0 (boucle de jeu, campagne, decisions ouvertes).
 
@@ -37,10 +37,10 @@ Jeu de gestion et d'optimisation industrielle sur grille. Le joueur incarne l'ar
 
 ## Design system
 
-- `DESIGN.md` is the source of truth for all visual and UI decisions (colors, typography, spacing, aesthetic direction "Architect's Drawing Board").
+- `DESIGN.md` is the source of truth for all visual and UI decisions (colors, typography, spacing, aesthetic direction "Mission Console").
 - Toujours lire `DESIGN.md` avant de modifier un composant UI, d'ajouter un ecran, ou de choisir une couleur / police / radius.
 - Les tokens de couleur, la typographie et les regles d'espacement y sont definis une fois. Ne jamais deviner, ne jamais dupliquer.
-- Flaguer tout code existant ou nouveau qui ne respecte pas `DESIGN.md` (ex: `#ffffff` pur a la place de `#E8E6DF`, chiffres sans `tabular-nums`, ombres portees, radius > 4px, palette orange-rust).
+- Flaguer tout code existant ou nouveau qui ne respecte pas `DESIGN.md` (ex: `#ffffff` pur a la place de `ink` `#E9E4D4`, couleur brute ou taille de texte hors tokens dans un composant, ombre ecrite en dur au lieu d'un token d'elevation, deux accents dans un meme element, radius > 2px, palette orange-rouille ou brune).
 - Ne pas devier de `DESIGN.md` sans approbation explicite du user, consignee dans le tableau "Decisions log" du fichier.
 
 ## Git et travail en equipe
