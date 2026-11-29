@@ -62,3 +62,20 @@ describe('ui scale', () => {
     expect(DESIGN_TOKENS.uiScale.default).toBe(1);
   });
 });
+
+describe('elevation', () => {
+  it('every elevation token is declared verbatim in index.css', () => {
+    const names: Record<string, string> = {
+      panel: '--shadow-panel',
+      raised: '--shadow-raised',
+      well: '--shadow-well',
+      glow: '--shadow-glow',
+      grain: '--grain-panel',
+    };
+    for (const [key, value] of Object.entries(DESIGN_TOKENS.elevation)) {
+      expect(cssSource, `${names[key]} drifted from DESIGN_TOKENS.elevation.${key}`).toContain(
+        `${names[key]}: ${value};`,
+      );
+    }
+  });
+});

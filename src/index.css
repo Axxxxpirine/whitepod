@@ -40,6 +40,16 @@
   --font-label: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-mono:  "Share Tech Mono", ui-monospace, SFMono-Regular, monospace;
 
+  /* Elevation (DESIGN.md "Depth"): mirrored by DESIGN_TOKENS.elevation. */
+  --shadow-panel: 0 0 0 1px #000, inset 0 1px 0 #3A3833, inset 0 0 0 1px #2F2D29, 0 8px 22px rgba(0, 0, 0, 0.5);
+  --shadow-raised: inset 0 -3px 0 #151412, inset 0 0 0 1px #3D3B35;
+  --shadow-well: inset 0 0 0 1px #000, inset 0 0 18px rgba(141, 255, 176, 0.08);
+  --shadow-glow: 0 0 6px rgba(141, 255, 176, 0.45);
+  --grain-panel: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px);
+
+  --animate-light-breathe: light-breathe 2.4s ease-in-out infinite;
+  --animate-light-blink: light-blink 0.9s steps(1, end) infinite;
+
   --radius-none: 0px;
   --radius-sm:   2px;
   --radius-md:   4px;
@@ -117,4 +127,31 @@
   font-variant-numeric: tabular-nums;
   font-size: 24px;
   line-height: 1.2;
+}
+
+/* Faint horizontal grain, for panel surfaces only (never over the map). */
+@utility bg-grain {
+  background-image: var(--grain-panel);
+}
+
+/* Phosphor glow on text (readouts), kept small enough not to blur. */
+@utility text-glow {
+  text-shadow: var(--shadow-glow);
+}
+
+@keyframes light-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+@keyframes light-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-light-breathe,
+  .animate-light-blink {
+    animation: none;
+  }
 }

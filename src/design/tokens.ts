@@ -54,6 +54,14 @@ export const DESIGN_TOKENS = {
     plugBody: hex('#4A473F'),
     labelZoomMin: 0.75,
   },
+  // Mirrored by --shadow-* / --grain-panel in src/index.css (tokens.test.ts enforces the sync).
+  elevation: {
+    panel: '0 0 0 1px #000, inset 0 1px 0 #3A3833, inset 0 0 0 1px #2F2D29, 0 8px 22px rgba(0, 0, 0, 0.5)',
+    raised: 'inset 0 -3px 0 #151412, inset 0 0 0 1px #3D3B35',
+    well: 'inset 0 0 0 1px #000, inset 0 0 18px rgba(141, 255, 176, 0.08)',
+    glow: '0 0 6px rgba(141, 255, 176, 0.45)',
+    grain: 'repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px)',
+  },
   radius: { none: 0, sm: 2, md: 4, pill: 9999 },
   spacing: [2, 4, 8, 12, 16, 24, 32, 48, 64] as const,
   motion: {

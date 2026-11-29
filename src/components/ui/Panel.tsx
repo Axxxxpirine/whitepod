@@ -1,25 +1,55 @@
-import type { HTMLAttributes, PropsWithChildren } from 'react';
+import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
-type PanelProps = PropsWithChildren<HTMLAttributes<HTMLDivElement>> & {
+export type PanelVariant = 'default' | 'floating' | 'dev';
+export type PanelArrow = 'top' | 'bottom' | null;
+
+type PanelProps = HTMLAttributes<HTMLDivElement> & {
+  variant?: PanelVariant;
+  /** Only drawn on `floating` panels (tooltips, popovers). */
+  arrow?: PanelArrow;
+  /** Legacy: slightly lighter surface. */
   elevated?: boolean;
 };
 
 /**
- * Flat panel with hairline 1px border. Replaces every ad-hoc
- * `border border-white/15 bg-black/75 shadow-xl rounded-xl` combo.
+ * Console panel: 1 px black outline, lighter inner top edge, soft drop
+ * shadow and a faint horizontal grain (tokens in src/index.css).
+ * `dev` panels carry a DEV tag; `floating` panels can point at their anchor.
  */
-export function Panel({ className, elevated = false, children, ...rest }: PanelProps) {
+export function Panel({
+  className,
+  variant = 'default',
+  arrow = null,
+  elevated = false,
+  children,
+  ...rest
+}: PanelProps) {
   return (
     <div
+      data-variant={variant}
       className={cn(
-        'rounded-md border border-border backdrop-blur-md',
-        elevated ? 'bg-surface-2/95' : 'bg-surface/90',
+        'relative rounded-sm bg-grain text-ink shadow-panel',
+        elevated ? 'bg-console-raised' : 'bg-console',
+        variant === 'dev' && 'border-t-2 border-amber',
         className,
       )}
       {...rest}
     >
+      {variant === 'dev' && (
+        <span className="absolute right-2 top-1 font-mono text-kicker text-amber">DEV</span>
+      )}
       {children}
+      {variant === 'floating' && arrow && (
+        <span
+          aria-hidden="true"
+          data-arrow={arrow}
+          className={cn(
+            'absolute left-1/2 size-2 -translate-x-1/2 rotate-45 bg-console shadow-panel',
+            arrow === 'top' ? '-top-1' : '-bottom-1',
+          )}
+        />
+      )}
     </div>
   );
 }

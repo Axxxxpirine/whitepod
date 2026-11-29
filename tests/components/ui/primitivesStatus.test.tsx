@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { Panel } from '@/components/ui/Panel';
+import { Readout } from '@/components/ui/Readout';
+import { Light } from '@/components/ui/Light';
+import { ProgressBar } from '@/components/ui/ProgressBar';
+import { StatusTag } from '@/components/ui/StatusTag';
+import { Screen } from '@/components/ui/Screen';
+import { Kicker } from '@/components/ui/Kicker';
+import { Title } from '@/components/ui/Title';
+import { Divider } from '@/components/ui/Divider';
+
+describe('Readout', () => {
+  it('renders value and unit with the tone and a mono font', () => {
+    render(<Readout value="42" unit="/s" tone="amber" data-testid="r" />);
+    const el = screen.getByTestId('r');
+    expect(el).toHaveTextContent('42');
+    expect(el).toHaveTextContent('/s');
+    expect(el).toHaveAttribute('data-tone', 'amber');
+    expect(el.className).toContain('font-mono');
+  });
+  it('defaults to the default tone', () => {
+    render(<Readout value="1" data-testid="r" />);
+    expect(screen.getByTestId('r')).toHaveAttribute('data-tone', 'default');
+  });
+});
+
+describe('Light', () => {
+  it('exposes its label and state', () => {
+    render(<Light state="warn" label="Surcharge" />);
+    const el = screen.getByRole('img', { name: 'Surcharge' });
+    expect(el).toHaveAttribute('data-state', 'warn');
+  });
+  it('blinks only when asked', () => {
+    render(<Light state="error" blink label="Panne" />);
+    expect(screen.getByRole('img', { name: 'Panne' }).className).toContain('animate-light-blink');
+  });
+});
+
+describe('ProgressBar', () => {
+  it('clamps the value to 0..100 percent', () => {
+    const { rerender } = render(<ProgressBar value={1.4} label="Charge" />);
+    expect(screen.getByRole('progressbar', { name: 'Charge' })).toHaveAttribute('aria-valuenow', '100');
+    rerender(<ProgressBar value={-1} label="Charge" />);
+    expect(screen.getByRole('progressbar', { name: 'Charge' })).toHaveAttribute('aria-valuenow', '0');
+    rerender(<ProgressBar value={0.5} label="Charge" />);
+    expect(screen.getByRole('progressbar', { name: 'Charge' })).toHaveAttribute('aria-valuenow', '50');
+  });
+  it('treats NaN as empty', () => {
+    render(<ProgressBar value={Number.NaN} label="Charge" />);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  });
+});
+
+describe('Panel', () => {
+  it('defaults to the default variant and keeps legacy props', () => {
+    render(<Panel elevated className="custom" data-testid="p">x</Panel>);
+    const el = screen.getByTestId('p');
+    expect(el).toHaveAttribute('data-variant', 'default');
+    expect(el.className).toContain('custom');
+    expect(screen.queryByText('DEV')).toBeNull();
+  });
+  it('shows a DEV tag in the dev variant', () => {
+    render(<Panel variant="dev">contenu</Panel>);
+    expect(screen.getByText('DEV')).toBeInTheDocument();
+  });
+  it('draws the arrow only on floating panels', () => {
+    const { container, rerender } = render(<Panel variant="floating" arrow="bottom">x</Panel>);
+    expect(container.querySelector('[data-arrow="bottom"]')).not.toBeNull();
+    rerender(<Panel arrow="bottom">x</Panel>);
+    expect(container.querySelector('[data-arrow]')).toBeNull();
+  });
+});
+
+describe('StatusTag', () => {
+  it('contains a light in the same state and the text', () => {
+    render(<StatusTag state="error">Panne</StatusTag>);
+    expect(screen.getByText('Panne')).toBeInTheDocument();
+    expect(screen.getByRole('img')).toHaveAttribute('data-state', 'error');
+  });
+});
+
+describe('Text and surface primitives', () => {
+  it('Screen, Divider, Kicker and Title render and spread attributes', () => {
+    render(
+      <>
+        <Screen data-testid="s">a</Screen>
+        <Divider data-testid="d" />
+        <Kicker tone="phosphor" data-testid="k">Kick</Kicker>
+        <Title as="h3" size="tipTitle">Titre</Title>
+      </>,
+    );
+    expect(screen.getByTestId('s')).toHaveTextContent('a');
+    expect(screen.getByTestId('d')).toBeInTheDocument();
+    expect(screen.getByTestId('k')).toHaveAttribute('data-tone', 'phosphor');
+    expect(screen.getByRole('heading', { level: 3, name: 'Titre' })).toBeInTheDocument();
+  });
+});
