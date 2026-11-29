@@ -99,10 +99,9 @@ describe('layers', () => {
     expect(DESIGN_TOKENS.layer.dialog).toBeGreaterThan(DESIGN_TOKENS.layer.screen);
     expect(DESIGN_TOKENS.layer.screen).toBeGreaterThan(DESIGN_TOKENS.layer.hud);
   });
-  it('StartScreen z-index stays below the dialog layer', () => {
-    const src = readFileSync(resolve(here, '../components/StartScreen.tsx'), 'utf8');
-    const m = src.match(/\bz-\[(\d+)\]/);
-    expect(m).not.toBeNull();
-    expect(Number(m![1])).toBeLessThan(DESIGN_TOKENS.layer.dialog);
+  it('StartScreen uses the screen layer, below the dialog layer', () => {
+    const src = readFileSync(resolve(here, '../components/screens/StartScreen.tsx'), 'utf8');
+    expect(src).toMatch(/\bz-screen\b/);
+    expect(DESIGN_TOKENS.layer.screen).toBeLessThan(DESIGN_TOKENS.layer.dialog);
   });
 });

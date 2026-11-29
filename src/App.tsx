@@ -3,7 +3,7 @@ import { GameCanvas } from '@/components/GameCanvas';
 import { GameHUD } from '@/components/GameHUD';
 import { GameMusicController } from '@/components/GameMusicController';
 import { GameSfxController } from '@/components/GameSfxController';
-import { StartScreen } from '@/components/StartScreen';
+import { StartScreen } from '@/components/screens/StartScreen';
 import { DialogHost } from '@/components/ui';
 import { useGameStore } from '@/store/useGameStore';
 

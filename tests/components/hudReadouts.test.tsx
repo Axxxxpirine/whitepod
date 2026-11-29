@@ -5,7 +5,7 @@ import { selectedToolsEqual } from '@/components/energyLinkHandlers';
 import { SelectedBuildingPanel } from '@/components/hud/SelectedBuildingPanel';
 import { SelectedResourceTooltip } from '@/components/hud/SelectedResourceTooltip';
 import { StatusPanel } from '@/components/hud/StatusPanel';
-import { StartScreen } from '@/components/StartScreen';
+import { StartScreen } from '@/components/screens/StartScreen';
 import { GameMode } from '@/game/data/gameMode';
 import { GameEngine } from '@/game/engine/GameEngine';
 import { InputHandler } from '@/game/engine/InputHandler';

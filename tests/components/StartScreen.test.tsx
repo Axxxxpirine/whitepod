@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import App from '@/App';
-import { StartScreen } from '@/components/StartScreen';
+import { StartScreen } from '@/components/screens/StartScreen';
 import { GameMode } from '@/game/data/gameMode';
 import { GameEngine } from '@/game/engine/GameEngine';
 import { MILESTONES } from '@/game/data/milestoneCatalog';

@@ -19,9 +19,7 @@ const FORBIDDEN: RegExp[] = [
  * Files that still use raw colours or pixel sizes. Each restyling task removes
  * its files from this list; the final task asserts it is empty.
  */
-export const LEGACY_ALLOWLIST: string[] = [
-  'src/components/StartScreen.tsx',
-];
+export const LEGACY_ALLOWLIST: string[] = [];
 
 function listTsx(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

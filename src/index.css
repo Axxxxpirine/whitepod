@@ -148,6 +148,14 @@
   background-image: var(--grain-panel);
 }
 
+/* Start screen backdrop: regolith terrain under a dark fog vignette (mockup console-full-screen). */
+@utility bg-regolith {
+  background: var(--color-screen) url('/sprites/terrain/regolith.webp') center / 480px;
+}
+@utility bg-fog {
+  background: radial-gradient(ellipse 62% 70% at 47% 50%, transparent 55%, rgba(6, 7, 9, 0.8) 80%, rgba(6, 7, 9, 0.97) 100%);
+}
+
 @utility z-hud { z-index: var(--z-hud); }
 @utility z-screen { z-index: var(--z-screen); }
 @utility z-dialog { z-index: var(--z-dialog); }
