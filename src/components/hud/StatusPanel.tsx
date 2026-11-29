@@ -1,13 +1,11 @@
-import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { nightWarning } from '@/game/ui/nightPresentation';
 import { RESOURCE_ENTRIES } from '@/game/ui/resourcePresentation';
 import { useGameStore } from '@/store/useGameStore';
-import { Button, Divider, Icon, Kicker, Panel } from '../ui';
+import { Divider, Kicker, Panel } from '../ui';
 import { ClockReadout } from './ClockReadout';
 import { EnergyReadout } from './EnergyReadout';
 import { ResourceReadout } from './ResourceReadout';
-import { SimulationTools } from './SimulationTools';
 
 /** Top-left console: resource stocks and rates, energy balance, clock. */
 export function StatusPanel() {
@@ -22,8 +20,6 @@ export function StatusPanel() {
       if (kind === 'world') setWorldTick((t) => t + 1);
     });
   }, [engine]);
-
-  const [toolsOpen, setToolsOpen] = useState(false);
 
   const globalEnergy = useMemo(() => {
     void energyVersion;
@@ -63,13 +59,8 @@ export function StatusPanel() {
       ? globalEnergy.demandBalance
       : globalEnergy.surplusPower;
 
-  const toggleTools = () => {
-    if (toolsOpen) engine.emitSfx({ type: 'ui_back', context: 'debug_close' });
-    setToolsOpen(!toolsOpen);
-  };
-
   return (
-    <div className="pointer-events-auto absolute left-4 top-4">
+    <div data-hud-zone="top-left" className="pointer-events-auto absolute left-4 top-4">
       <Panel className="w-status-panel max-w-[calc(100vw-2rem)] p-4">
         {resourceCounts && (
           <div>
@@ -92,28 +83,7 @@ export function StatusPanel() {
 
         <Divider className="my-3" />
 
-        <ClockReadout simulationTime={simulationTime} nightAlert={nightAlert}>
-          <Button
-            variant="icon"
-            onClick={toggleTools}
-            aria-expanded={toolsOpen}
-            aria-label="Outils de simulation"
-            title="Outils de simulation"
-            className="p-1"
-          >
-            <Icon icon={toolsOpen ? ChevronUp : ChevronDown} size={16} />
-          </Button>
-        </ClockReadout>
-
-        {toolsOpen && (
-          <SimulationTools
-            consumers={
-              globalEnergy
-                ? { online: globalEnergy.onlineConsumers, offline: globalEnergy.offlineConsumers }
-                : null
-            }
-          />
-        )}
+        <ClockReadout simulationTime={simulationTime} nightAlert={nightAlert} />
       </Panel>
     </div>
   );

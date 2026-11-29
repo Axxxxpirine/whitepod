@@ -1,0 +1,65 @@
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GameHUD } from '@/components/GameHUD';
+import { measureHud } from '@/components/hud/measureHud';
+import { useGameStore } from '@/store/useGameStore';
+
+/** Natural row width 1400 (shrink-wrapped) vs 900 (anything else): proves what is read. */
+const NATURAL_WIDTH = 1400;
+const COLUMN_HEIGHT = 200;
+
+function stubLayout() {
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.style.width === 'max-content' ? NATURAL_WIDTH : 900;
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.dataset.hud ? COLUMN_HEIGHT : 0;
+  });
+}
+
+describe('GameHUD scale measurement', () => {
+  beforeEach(() => {
+    useGameStore.setState({ engine: null, uiScale: 1, effectiveUiScale: 1 });
+    stubLayout();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    useGameStore.setState({ uiScale: 1, effectiveUiScale: 1 });
+  });
+
+  it('measures the natural row width, whatever the viewport, and restores the row', () => {
+    const { container } = render(<GameHUD />);
+    const root = container.firstElementChild as HTMLElement;
+    const row = root.querySelector<HTMLElement>('[data-hud="row"]')!;
+
+    vi.stubGlobal('innerWidth', 800);
+    const small = measureHud(root);
+    vi.stubGlobal('innerWidth', 3000);
+    const large = measureHud(root);
+
+    expect(small?.width).toBe(NATURAL_WIDTH);
+    expect(large).toEqual(small);
+    expect(row.style.width).toBe('');
+  });
+
+  it('is null until the HUD is mounted', () => {
+    expect(measureHud(null)).toBeNull();
+  });
+
+  it('lowers the effective scale on a window narrower than the natural HUD', () => {
+    vi.stubGlobal('innerWidth', 1200);
+    vi.stubGlobal('innerHeight', 900);
+    render(<GameHUD />);
+    // 1200 / 1400 at applied scale 1, floored to a hundredth.
+    expect(useGameStore.getState().effectiveUiScale).toBe(0.85);
+  });
+
+  it('keeps the chosen scale when the HUD fits', () => {
+    vi.stubGlobal('innerWidth', 1920);
+    vi.stubGlobal('innerHeight', 1080);
+    render(<GameHUD />);
+    expect(useGameStore.getState().effectiveUiScale).toBe(1);
+  });
+});

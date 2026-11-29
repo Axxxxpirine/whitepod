@@ -58,6 +58,7 @@ function GoalCardView() {
   return (
     <section
       aria-label="Prochain objectif"
+      data-hud-zone="top-right"
       className="pointer-events-auto absolute w-goal"
       style={{ top: minimapScreenBottom(scale) + GAP_BELOW_MINIMAP * scale, right: MINIMAP_MARGIN * scale }}
     >

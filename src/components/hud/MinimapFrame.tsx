@@ -21,6 +21,7 @@ export function MinimapFrame() {
     <Panel
       aria-hidden="true"
       data-testid="minimap-frame"
+      data-hud-zone="top-right"
       className="pointer-events-none absolute border-solid border-console bg-transparent bg-none"
       style={{
         top: MINIMAP_MARGIN * scale,

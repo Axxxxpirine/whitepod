@@ -20,9 +20,7 @@ const FORBIDDEN: RegExp[] = [
  * its files from this list; the final task asserts it is empty.
  */
 export const LEGACY_ALLOWLIST: string[] = [
-  'src/components/GameHUD.tsx',
   'src/components/StartScreen.tsx',
-  'src/components/hud/bot/BotControlsPanel.tsx',
 ];
 
 function listTsx(dir: string): string[] {

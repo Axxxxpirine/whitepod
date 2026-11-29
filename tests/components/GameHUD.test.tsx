@@ -10,6 +10,7 @@ import {
   EXTRACTOR_BUILDING_TYPE_ID,
   SOLAR_PANEL_BUILDING_TYPE_ID,
 } from '@/game/data/buildingCatalog';
+import { RESOURCE_ENTRIES } from '@/game/ui/resourcePresentation';
 import { GameEngine } from '@/game/engine/GameEngine';
 import { Direction, ResourceType, TileType } from '@/game/types';
 
@@ -18,6 +19,10 @@ function makeEngine() {
   engine.grid.fill(TileType.Ground);
   engine.grid.revealAll();
   return engine;
+}
+
+function zeroDelta() {
+  return Object.fromEntries(RESOURCE_ENTRIES.map((r) => [r.key, 0])) as Record<string, number> as never;
 }
 
 const stat = (name: string) => within(screen.getByRole('group', { name }));
@@ -308,13 +313,108 @@ describe('GameHUD', () => {
     expect(useGameStore.getState().pendingEnergyLinkSource).toBeNull();
   });
 
-  it('keeps the console toggle working via settings popover', () => {
+  it('keeps the console toggle working from the dev panel', () => {
     render(<GameHUD />);
 
-    // Open settings popover, then click Console
-    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
     fireEvent.click(screen.getByRole('button', { name: /Console/ }));
     expect(screen.getByPlaceholderText('engine.placeResource(10, 10, 1)')).toBeInTheDocument();
+  });
+
+  it('runs a console command against the engine', () => {
+    const engine = makeEngine();
+    useGameStore.setState({ engine });
+    render(<GameHUD />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Console/ }));
+    const input = screen.getByPlaceholderText('engine.placeResource(10, 10, 1)');
+    fireEvent.change(input, { target: { value: '40 + 2' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(screen.getByText('> 40 + 2')).toBeInTheDocument();
+    expect(screen.getByText('42')).toBeInTheDocument();
+  });
+
+  it('frames the dev tools as a dev panel and exports actions from it', () => {
+    render(<GameHUD />);
+
+    const dev = document.querySelector('[data-variant="dev"]');
+    expect(dev).not.toBeNull();
+    expect(within(dev as HTMLElement).getByText('DEV')).toBeInTheDocument();
+    expect(within(dev as HTMLElement).getByRole('button', { name: /Exporter les actions/ })).toBeInTheDocument();
+    expect(within(dev as HTMLElement).getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
+  });
+
+  it('offers the UI size slider (80 to 130 %, step 10) in the settings menu', () => {
+    useGameStore.setState({ uiScale: 1, effectiveUiScale: 1 });
+    render(<GameHUD />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    const slider = screen.getByLabelText("Taille de l'interface");
+    expect(slider).toHaveAttribute('min', '80');
+    expect(slider).toHaveAttribute('max', '130');
+    expect(slider).toHaveAttribute('step', '10');
+    expect(slider).toHaveValue('100');
+
+    fireEvent.change(slider, { target: { value: '120' } });
+
+    expect(useGameStore.getState().uiScale).toBeCloseTo(1.2);
+    useGameStore.setState({ uiScale: 1, effectiveUiScale: 1 });
+  });
+
+  it('toggles link-after-placement from the settings menu', () => {
+    useGameStore.setState({ linkSolarOnPlacement: true });
+    render(<GameHUD />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Lier après pose' }));
+
+    expect(useGameStore.getState().linkSolarOnPlacement).toBe(false);
+  });
+
+  it('keeps the dev tools reachable in campaign', () => {
+    const engine = new GameEngine(640, 480, { gameMode: 'campaign' });
+    engine.generateMap(42);
+    useGameStore.setState({ engine });
+    render(<GameHUD />);
+
+    expect(screen.getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Outils de simulation' }));
+    expect(screen.getByText('Générateur de scénarios')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Console/ })).toBeInTheDocument();
+  });
+
+  it('summarises a long absence for seven seconds, with the unchanged copy', () => {
+    vi.useFakeTimers();
+    try {
+      useGameStore.setState({
+        idleSummary: {
+          appliedSeconds: 5400,
+          capped: true,
+          resourceDelta: { ...(zeroDelta() as object), regolith: 12 } as never,
+        },
+      });
+      render(<GameHUD />);
+
+      const toast = screen.getByText('Progression hors ligne').closest('[role="status"]') as HTMLElement;
+      expect(toast).toHaveTextContent('1 h 30 min');
+      expect(toast).toHaveTextContent('+12 régolithe');
+      expect(toast).toHaveTextContent('Limite de 8 h atteinte.');
+
+      act(() => {
+        vi.advanceTimersByTime(7000);
+      });
+      expect(useGameStore.getState().idleSummary).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores an absence shorter than a minute', () => {
+    useGameStore.setState({
+      idleSummary: { appliedSeconds: 30, capped: false, resourceDelta: zeroDelta() },
+    });
+    render(<GameHUD />);
+    expect(screen.queryByText('Progression hors ligne')).not.toBeInTheDocument();
   });
 
   it('opens the main menu from the settings popover', () => {
@@ -410,9 +510,18 @@ describe('GameHUD', () => {
     render(<GameHUD />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
-    fireEvent.change(screen.getByLabelText('Volume des effets'), { target: { value: '0.42' } });
+    fireEvent.change(screen.getByLabelText('Volume des effets'), { target: { value: '42' } });
 
     expect(useGameStore.getState().sfxVolume).toBeCloseTo(0.42);
+  });
+
+  it('updates music volume from the settings popover', () => {
+    render(<GameHUD />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    fireEvent.change(screen.getByLabelText('Volume de la musique'), { target: { value: '30' } });
+
+    expect(useGameStore.getState().musicVolume).toBeCloseTo(0.3);
   });
 
   it('does not re-render the toolbar when the pointer moves or the clock ticks', () => {

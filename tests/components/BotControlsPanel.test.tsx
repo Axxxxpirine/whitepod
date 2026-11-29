@@ -16,7 +16,7 @@ describe('BotControlsPanel campaign setting', () => {
     useGameStore.setState({ engine });
     render(<BotControlsPanel />);
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /Bot en campagne/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /Bot en campagne/ }));
 
     expect(useGameStore.getState().botsInCampaign).toBe(true);
   });
@@ -27,6 +27,6 @@ describe('BotControlsPanel campaign setting', () => {
     useGameStore.setState({ engine });
     render(<BotControlsPanel />);
 
-    expect(screen.queryByRole('checkbox', { name: /Bot en campagne/ })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /Bot en campagne/ })).toBeNull();
   });
 });

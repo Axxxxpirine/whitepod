@@ -1,27 +1,36 @@
 import { Shuffle } from 'lucide-react';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 import { CLOCK_HOURS_PER_CYCLE } from '@/game/constants';
 import { applyScenarioGeneratorToLiveSession } from '@/game/scenarios/applyScenario';
 import { listScenarioGenerators } from '@/game/scenarios/generatorCatalog';
 import type { ScenarioGeneratorListEntry } from '@/game/scenarios/types';
 import { confirmWorldReplacement } from '@/game/ui/sessionPresentation';
 import { useGameStore } from '@/store/useGameStore';
+import { Button, Icon, Kicker, Readout, Screen, Slider } from '../ui';
+import { useGuardedAsync } from './useGuardedAsync';
 
 type SimulationToolsProps = {
   consumers: { online: number; offline: number } | null;
 };
 
-/**
- * Simulation tools (time, speed, scenario generator). Lives under the status panel
- * until the dev panel takes it over; restyled there.
- */
+const TIME_PRESETS = [
+  { label: 'Nuit', value: 0 },
+  { label: 'Aube', value: 0.25 },
+  { label: 'Midi', value: 0.5 },
+  { label: 'Crépuscule', value: 0.75 },
+] as const;
+const SPEEDS = [0, 0.25, 1, 4, 20] as const;
+
+const hourLabel = (value: number) => `${Math.round(value * CLOCK_HOURS_PER_CYCLE)} h`;
+
+/** "Simulation" section of the dev panel: phase and consumers, time, speed, scenario generator. */
 export function SimulationTools({ consumers }: SimulationToolsProps) {
   const engine = useGameStore((s) => s.engine);
   const simulationTime = useGameStore((s) => s.simulationTime);
   const simulationSpeed = useGameStore((s) => s.simulationSpeed);
   const setSimulationTime = useGameStore((s) => s.setSimulationTime);
   const setSimulationSpeed = useGameStore((s) => s.setSimulationSpeed);
-  const confirmingRef = useRef(false);
+  const guard = useGuardedAsync();
   const scenarioGenerators = useMemo(() => listScenarioGenerators(), []);
 
   const simulationHour = Math.floor((((simulationTime % 1) + 1) % 1) * CLOCK_HOURS_PER_CYCLE);
@@ -37,103 +46,82 @@ export function SimulationTools({ consumers }: SimulationToolsProps) {
     [engine, setSimulationTime],
   );
 
-  const applyScenarioGenerator = useCallback(
-    async (scenario: ScenarioGeneratorListEntry) => {
-      if (!engine || confirmingRef.current) return;
-      confirmingRef.current = true;
-      try {
-        if (!(await confirmWorldReplacement(engine, `ouvrir le scénario « ${scenario.label} » en bac à sable`))) return;
-        applyScenarioGeneratorToLiveSession(engine, scenario.id);
-      } finally {
-        confirmingRef.current = false;
-      }
-    },
-    [engine],
-  );
+  const applyScenarioGenerator = (scenario: ScenarioGeneratorListEntry) =>
+    guard(async () => {
+      if (!engine) return;
+      if (!(await confirmWorldReplacement(engine, `ouvrir le scénario « ${scenario.label} » en bac à sable`))) return;
+      applyScenarioGeneratorToLiveSession(engine, scenario.id);
+    });
 
   return (
-    <div className="mt-2 space-y-2 border-t border-line pt-2">
-      <div className="grid grid-cols-2 gap-2 text-caption">
-        <div className="rounded-sm bg-surface-2 px-2 py-1">
-          <div className="label text-ink-muted">Phase</div>
-          <div className="font-medium text-ink">{simulationPhase}</div>
-        </div>
-        <div className="rounded-sm bg-surface-2 px-2 py-1">
-          <div className="label text-ink-muted">Consommateurs</div>
-          <div className="font-medium tabular-nums text-ink">
-            {consumers?.online ?? 0} en marche / {consumers?.offline ?? 0} à l'arrêt
-          </div>
-        </div>
-      </div>
+    <section aria-label="Simulation" className="flex flex-col gap-3">
+      <Kicker>Simulation</Kicker>
 
-      <div className="space-y-1">
-        <div className="label text-ink-muted">Temps (0h-24h)</div>
-        <input
-          aria-label="Heure de la simulation"
-          type="range"
+      <Screen className="grid grid-cols-2 gap-3 px-3 py-2">
+        <div className="flex flex-col">
+          <Kicker className="before:content-none">Phase</Kicker>
+          <Readout value={simulationPhase} size="small" />
+        </div>
+        <div className="flex flex-col">
+          <Kicker className="before:content-none">Consommateurs</Kicker>
+          <Readout
+            value={`${consumers?.online ?? 0} en marche / ${consumers?.offline ?? 0} à l'arrêt`}
+            size="small"
+          />
+        </div>
+      </Screen>
+
+      <div className="flex flex-col gap-2">
+        <Slider
+          label="Heure de la simulation"
           min={0}
           max={1}
           step={0.001}
           value={simulationTime}
-          onChange={(e) => applySimulationTime(Number(e.target.value))}
-          className="w-full accent-accent"
+          onChange={applySimulationTime}
+          format={hourLabel}
         />
-        <div className="flex items-center justify-between gap-1">
-          {[
-            { label: 'Nuit', value: 0 },
-            { label: 'Aube', value: 0.25 },
-            { label: 'Midi', value: 0.5 },
-            { label: 'Crépuscule', value: 0.75 },
-          ].map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => applySimulationTime(preset.value)}
-              className="cursor-pointer rounded-sm bg-surface-2 px-2 py-1 text-caption text-ink-muted transition-colors hover:bg-border hover:text-ink"
-            >
+        <div className="flex flex-wrap gap-1">
+          {TIME_PRESETS.map((preset) => (
+            <Button key={preset.label} className="px-2 py-1" onClick={() => applySimulationTime(preset.value)}>
               {preset.label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
 
-      <div className="space-y-1">
-        <div className="label text-ink-muted">Vitesse simulation</div>
-        <div className="flex flex-wrap items-center gap-1">
-          {[0, 0.25, 1, 4, 20].map((speed) => (
-            <button
+      <div className="flex flex-col gap-1">
+        <Kicker className="before:content-none">Vitesse simulation</Kicker>
+        <div className="flex flex-wrap gap-1">
+          {SPEEDS.map((speed) => (
+            <Button
               key={speed}
-              type="button"
-              onClick={() => setSimulationSpeed(speed)}
+              variant={simulationSpeed === speed ? 'primary' : 'secondary'}
               aria-pressed={simulationSpeed === speed}
-              className={
-                simulationSpeed === speed
-                  ? 'cursor-pointer rounded-sm bg-accent px-2 py-1 text-caption font-semibold tabular-nums text-bg'
-                  : 'cursor-pointer rounded-sm bg-surface-2 px-2 py-1 text-caption tabular-nums text-ink-muted transition-colors hover:bg-border hover:text-ink'
-              }
+              className="px-2 py-1 tabular-nums"
+              onClick={() => setSimulationSpeed(speed)}
             >
               {speed === 0 ? 'Pause' : `${speed}x`}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
 
-      <div className="space-y-1">
-        <div className="label text-ink-muted">Générateur de scénarios</div>
-        <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-col gap-1">
+        <Kicker className="before:content-none">Générateur de scénarios</Kicker>
+        <div className="flex flex-wrap gap-1">
           {scenarioGenerators.map((scenario) => (
-            <button
+            <Button
               key={scenario.id}
-              type="button"
-              onClick={() => applyScenarioGenerator(scenario)}
-              className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-sm bg-surface-2 px-2 py-1 text-caption text-ink-muted transition-colors hover:bg-border hover:text-ink active:bg-accent active:text-bg"
+              className="flex-1 px-2 py-1"
+              onClick={() => void applyScenarioGenerator(scenario)}
             >
-              <Shuffle size={14} strokeWidth={1.8} className="shrink-0" />
+              <Icon icon={Shuffle} size={14} />
               <span>{scenario.label}</span>
-            </button>
+            </Button>
           ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

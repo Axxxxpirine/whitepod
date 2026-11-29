@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { BuildingStatsPanel } from '@/components/BuildingStatsPanel';
 import { selectedToolsEqual } from '@/components/energyLinkHandlers';
 import { SelectedBuildingPanel } from '@/components/hud/SelectedBuildingPanel';
@@ -241,15 +241,5 @@ describe('StatusPanel', () => {
     const chip = screen.getByRole('status');
     expect(chip).toHaveTextContent('Nuit dans 20 s · 4 kW sans réserve');
     expect(chip).toHaveAttribute('data-tone', 'amber');
-  });
-
-  it('keeps the simulation tools reachable from the panel', () => {
-    const engine = makeEngine();
-    useGameStore.setState({ engine });
-    render(<StatusPanel />);
-
-    expect(screen.queryByText('Générateur de scénarios')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Outils de simulation' }));
-    expect(screen.getByText('Générateur de scénarios')).toBeInTheDocument();
   });
 });
