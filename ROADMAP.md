@@ -17,7 +17,7 @@ The simulation is solid. The game around it does not exist yet.
 - Energy network: solar, batteries, day/night cycle, power states.
 - Converter (4 recipes) and synthesizer (5 recipes), 12 resources over 2 tiers.
 - Local persistence, exact offline catch-up (8 h cap), music and SFX, bots, scenario generators, CI.
-- A strong visual direction (`DESIGN.md`, "Architect's Drawing Board").
+- A strong visual direction (`DESIGN.md`, "Mission Console").
 
 **Missing for it to be a game**
 
