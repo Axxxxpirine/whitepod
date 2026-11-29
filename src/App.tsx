@@ -14,7 +14,7 @@ function App() {
   const startScreenOpen = useGameStore((s) => s.startScreenOpen);
   const effectiveUiScale = useGameStore((s) => s.effectiveUiScale);
 
-  // useUiScale (mounted in the HUD root) lowers effectiveUiScale when the window is too small.
+  // Single writer of --ui-scale. useUiScale (HUD) only lowers effectiveUiScale when the window is too small.
   useEffect(() => {
     document.documentElement.style.setProperty('--ui-scale', String(effectiveUiScale));
   }, [effectiveUiScale]);
