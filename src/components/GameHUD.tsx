@@ -7,6 +7,8 @@ import { useGameStore } from '@/store/useGameStore';
 import { BotControlsPanel } from './hud/bot/BotControlsPanel';
 import { SelectedBuildingPanel } from './hud/SelectedBuildingPanel';
 import { SelectedResourceTooltip } from './hud/SelectedResourceTooltip';
+import { CoordinatesChip } from './hud/CoordinatesChip';
+import { HelpCard } from './hud/HelpCard';
 import { BuildBar } from './hud/BuildBar';
 import { GoalCard } from './hud/GoalCard';
 import { MinimapFrame } from './hud/MinimapFrame';
@@ -179,10 +181,8 @@ export function GameHUD() {
           <div className="flex min-w-0 items-end justify-self-start">
             <div className="pointer-events-auto flex flex-col items-start gap-2">
               <ToolModeIndicator />
-              <div className="inline-flex rounded-sm border border-border bg-surface/90 px-2 py-1 text-xs text-ink-muted backdrop-blur-md">
-                Molette : zoom · Clic droit ou WASD : déplacer · Espace : recentrer
-              </div>
-              <HoverCoordinates />
+              <CoordinatesChip />
+              <HelpCard />
             </div>
           </div>
 
@@ -327,17 +327,6 @@ export function GameHUD() {
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Tile under the pointer. On its own so that moving the mouse does not re-render the whole HUD. */
-function HoverCoordinates() {
-  const hoverTile = useGameStore((s) => s.hoverTile);
-  if (!hoverTile) return null;
-  return (
-    <div className="inline-flex rounded-sm border border-border bg-surface/90 px-2 py-1 tabular-nums text-xs text-ink-muted backdrop-blur-md">
-      {hoverTile.x}, {hoverTile.y}
     </div>
   );
 }

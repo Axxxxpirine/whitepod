@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { CoordinatesChip } from '@/components/hud/CoordinatesChip';
+import { HelpCard } from '@/components/hud/HelpCard';
 import { ToolModeIndicator } from '@/components/hud/ToolModeIndicator';
 import { EXTRACTOR_BUILDING_TYPE_ID, STORAGE_BUILDING_TYPE_ID, getBuildingType } from '@/game/data/buildingCatalog';
 import { GameMode } from '@/game/data/gameMode';
@@ -58,7 +60,7 @@ describe('ToolModeIndicator placement readout', () => {
 
     const reason = screen.getByRole('status');
     expect(reason).toHaveTextContent('Ressources insuffisantes');
-    expect(reason).toHaveClass('text-accent-warm');
+    expect(reason).toHaveClass('text-amber');
   });
 
   it('names other refusal reasons too', () => {
@@ -99,7 +101,60 @@ describe('ToolModeIndicator placement readout', () => {
     useGameStore.setState({ engine, selectedTool: { kind: 'building', buildingType: STORAGE_BUILDING_TYPE_ID } });
     render(<ToolModeIndicator />);
 
-    expect(screen.getByText('Mode · ' + getBuildingType(STORAGE_BUILDING_TYPE_ID)!.name)).toBeInTheDocument();
+    expect(screen.getByText('Outil')).toBeInTheDocument();
+    expect(screen.getByText(getBuildingType(STORAGE_BUILDING_TYPE_ID)!.name)).toBeInTheDocument();
     expect(screen.queryByTestId('placement-readout')).toBeNull();
+  });
+
+  it('hints how to cancel, and how to rotate for a building', () => {
+    useGameStore.setState({
+      engine: campaign(1000),
+      selectedTool: { kind: 'building', buildingType: STORAGE_BUILDING_TYPE_ID },
+    });
+    render(<ToolModeIndicator />);
+
+    expect(screen.getByText('Échap').tagName).toBe('KBD');
+    expect(screen.getByText('annuler')).toBeInTheDocument();
+    expect(screen.getByText('R').tagName).toBe('KBD');
+    expect(screen.getByText('pivoter')).toBeInTheDocument();
+  });
+
+  it('names the energy link tool and shows nothing when idle', () => {
+    useGameStore.setState({ engine: campaign(1000), selectedTool: { kind: 'energy_link' } });
+    const { unmount } = render(<ToolModeIndicator />);
+    expect(screen.getByText('Lien énergie')).toBeInTheDocument();
+    expect(screen.queryByText('pivoter')).toBeNull();
+    unmount();
+
+    useGameStore.setState({ selectedTool: { kind: 'select' } });
+    const idle = render(<ToolModeIndicator />);
+    expect(idle.container).toBeEmptyDOMElement();
+  });
+});
+
+describe('HelpCard', () => {
+  it('lists the camera controls with their keys', () => {
+    render(<HelpCard />);
+    for (const key of ['Molette', 'Clic droit', 'WASD', 'Espace']) {
+      expect(screen.getByText(key).tagName).toBe('KBD');
+    }
+    expect(screen.getByText('zoomer')).toBeInTheDocument();
+    expect(screen.getByText('se déplacer')).toBeInTheDocument();
+    expect(screen.getByText('recentrer sur la base')).toBeInTheDocument();
+  });
+});
+
+describe('CoordinatesChip', () => {
+  beforeEach(() => useGameStore.setState({ hoverTile: null }));
+
+  it('is hidden without a hover tile', () => {
+    const { container } = render(<CoordinatesChip />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows the hovered tile as x · y', () => {
+    useGameStore.setState({ hoverTile: { x: 131, y: 127 } });
+    render(<CoordinatesChip />);
+    expect(screen.getByText('x 131 · y 127')).toBeInTheDocument();
   });
 });

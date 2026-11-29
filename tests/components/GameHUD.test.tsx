@@ -81,7 +81,7 @@ describe('GameHUD', () => {
 
     expect(screen.getByRole('button', { name: 'Extracteur' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Convoyeur' })).toBeInTheDocument();
-    expect(screen.getByText('12, 7')).toBeInTheDocument();
+    expect(screen.getByText('x 12 · y 7')).toBeInTheDocument();
   });
 
   it('activates extractor placement on first click', () => {
@@ -425,12 +425,12 @@ describe('GameHUD', () => {
     act(() => {
       useGameStore.getState().setHoverTile({ x: 3, y: 4 });
     });
-    expect(screen.getByText('3, 4')).toBeInTheDocument();
+    expect(screen.getByText('x 3 · y 4')).toBeInTheDocument();
     act(() => {
       useGameStore.getState().setHoverTile({ x: 5, y: 4 });
       useGameStore.getState().setSimulationTime(0.51);
     });
-    expect(screen.getByText('5, 4')).toBeInTheDocument();
+    expect(screen.getByText('x 5 · y 4')).toBeInTheDocument();
     expect(screen.getByText(/12:14/)).toBeInTheDocument();
     expect(priced).not.toHaveBeenCalled();
 

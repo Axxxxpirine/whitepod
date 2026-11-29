@@ -5,7 +5,7 @@ import { beltToolLabel } from '@/game/ui/buildingPresentation';
 import { costLines, placementFailureLabel, type CostLine } from '@/game/ui/costPresentation';
 import type { BeltFailure, PlacementFailure, SelectedTool } from '@/game/types';
 import { useGameStore } from '@/store/useGameStore';
-import { Chip } from '../ui';
+import { Key, Kicker, Panel } from '../ui';
 import { CostList } from './CostList';
 
 function describeTool(tool: SelectedTool): string | null {
@@ -78,29 +78,32 @@ function ToolModeIndicatorView() {
   // Stay hidden during pure idle SELECT with nothing pending — avoids chrome.
   if (!toolLabel && !hasPendingContext) return null;
 
-  const tone = selectedTool.kind === 'energy_link' ? 'accent' : selectedTool.kind === 'building' ? 'accent-warm' : 'muted';
-  const chipLabel =
-    toolLabel !== null
-      ? `Mode · ${toolLabel}`
-      : pendingEnergyLinkSource !== null
-        ? 'Mode · Lien en attente'
-        : 'Mode · Tracé en attente';
+  const toolName =
+    toolLabel ?? (pendingEnergyLinkSource !== null ? 'Lien en attente' : 'Tracé en attente');
 
   return (
-    <div className="flex flex-col gap-1 rounded-md border border-border bg-surface/90 px-2 py-1 text-xs text-ink backdrop-blur-md">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
-        <Chip tone={tone}>{chipLabel}</Chip>
-        <span className="text-[11px] text-ink-muted">
-          Échap pour annuler{selectedTool.kind === 'building' ? ' · R pour pivoter' : ''}
+    <Panel className="flex flex-col gap-1.5 px-3 py-2 shadow-[0_0_0_2px_var(--color-phosphor),0_8px_20px_rgba(0,0,0,0.45)]">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 whitespace-nowrap">
+        <Kicker tone="phosphor" className="before:content-none">Outil</Kicker>
+        <b className="font-sans text-body font-bold uppercase text-ink">{toolName}</b>
+        <span className="ml-1.5 flex items-center gap-1.5 text-caption text-ink-muted">
+          <Key>Échap</Key>
+          <span>annuler</span>
+          {selectedTool.kind === 'building' && (
+            <>
+              <Key>R</Key>
+              <span>pivoter</span>
+            </>
+          )}
         </span>
       </div>
       {readout && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap" data-testid="placement-readout">
           {readout.lines.length > 0 && (
             <span className="inline-flex items-center gap-2">
-              <span className="label text-ink-muted">{readout.costLabel}</span>
+              <Kicker>{readout.costLabel}</Kicker>
               {readout.segments !== undefined && (
-                <span className="tabular-nums text-ink-muted">{readout.segments} seg.</span>
+                <span className="font-mono tabular-nums text-ink-muted">{readout.segments} seg.</span>
               )}
               <CostList lines={readout.lines} label={readout.segments === undefined ? 'Coût' : readout.costLabel === 'Amélioration' ? "Coût de l'amélioration" : 'Coût du tracé'} />
             </span>
@@ -108,14 +111,14 @@ function ToolModeIndicatorView() {
           {readout.reason && (
             <span
               role="status"
-              className={readout.reason === 'insufficient_resources' ? 'text-accent-warm' : 'text-ink-muted'}
+              className={readout.reason === 'insufficient_resources' ? 'text-amber' : 'text-ink-muted'}
             >
               {placementFailureLabel(readout.reason)}
             </span>
           )}
         </div>
       )}
-    </div>
+    </Panel>
   );
 }
 

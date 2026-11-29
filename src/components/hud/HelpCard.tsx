@@ -1,0 +1,23 @@
+import { Key, Panel } from '../ui';
+
+/** Camera controls, always visible in the bottom-left corner. */
+export function HelpCard() {
+  return (
+    <Panel className="grid w-help gap-1.5 px-3 py-2.5 text-caption text-ink-muted">
+      <div className="flex items-center gap-2">
+        <Key>Molette</Key>
+        <span>zoomer</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <Key>Clic droit</Key>
+        <span>ou</span>
+        <Key>WASD</Key>
+        <span>se déplacer</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <Key>Espace</Key>
+        <span>recentrer sur la base</span>
+      </div>
+    </Panel>
+  );
+}

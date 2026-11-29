@@ -23,7 +23,6 @@ export const LEGACY_ALLOWLIST: string[] = [
   'src/components/BuildingStatsPanel.tsx',
   'src/components/GameHUD.tsx',
   'src/components/StartScreen.tsx',
-  'src/components/hud/ToolModeIndicator.tsx',
   'src/components/hud/bot/BotControlsPanel.tsx',
 ];
 
