@@ -127,6 +127,44 @@ describe('BeltToolController', () => {
     expect(storageConnections[0].to).toEqual({ building: storage, port: 'in_east' });
   });
 
+  it('connects to the best free input when the second click lands in the middle of a building', () => {
+    const engine = makeEngine();
+    placeExtractor(engine, 5, 11);
+    const storage = engine.placeBuilding(STORAGE_BUILDING_TYPE_ID, { x: 10, y: 10 })!;
+    const previews: (BeltPlacementPreviewModel | null)[] = [];
+    const controller = new BeltToolController(engine, () => ({ kind: 'belt' }), (preview) => previews.push(preview));
+
+    const sourcePoint = screenPointForTile(engine, 5, 11);
+    const centerPoint = screenPointForTile(engine, 11, 11);
+    controller.onPointerDown(sourcePoint.sx, sourcePoint.sy, 0);
+    controller.onPointerMove(centerPoint.sx, centerPoint.sy);
+    expect(previews.at(-1)).toMatchObject({ kind: 'belt', isValid: true });
+    controller.onPointerDown(centerPoint.sx, centerPoint.sy, 0);
+
+    const storageConnections = engine.getConnectionsOf(storage);
+    expect(storageConnections).toHaveLength(1);
+    // The extractor stands west of the storage: its west input gives the shortest route.
+    expect(storageConnections[0].to).toEqual({ building: storage, port: 'in_west' });
+  });
+
+  it('signals a click on a building that has no free port of the needed kind', () => {
+    const engine = makeEngine();
+    const extractor = placeExtractor(engine, 5, 11);
+    const storage = engine.placeBuilding(STORAGE_BUILDING_TYPE_ID, { x: 10, y: 10 })!;
+    const placed = engine.placeBelt({ building: extractor, port: 'out_east' }, { building: storage, port: 'in_west' });
+    if (!placed.ok) throw new Error(placed.reason);
+    const controller = new BeltToolController(engine, () => ({ kind: 'belt' }), () => {});
+    const refused: number[] = [];
+    controller.setInvalidClickCallback((building) => refused.push(building.id));
+
+    // The extractor's only output is already taken.
+    const extractorPoint = screenPointForTile(engine, 5, 11);
+    controller.onPointerDown(extractorPoint.sx, extractorPoint.sy, 0);
+
+    expect(refused).toEqual([extractor]);
+    expect(controller.hasPending()).toBe(false);
+  });
+
   it('keeps an unaffordable route visible, tinted invalid, with its cost and what is missing', () => {
     const engine = new GameEngine(800, 600, { gameMode: GameMode.Campaign });
     engine.generateMap(42);

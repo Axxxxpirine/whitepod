@@ -448,6 +448,11 @@ export function GameCanvas() {
         if (!type) return;
         placementPreviewRenderer?.flashInvalid(origin, type.footprint);
       });
+      currentBeltToolController.setInvalidClickCallback((building) => {
+        const type = getBuildingType(building.typeId);
+        if (!type) return;
+        placementPreviewRenderer?.flashInvalid(building.origin, type.footprint);
+      });
 
       const canvas = app.canvas;
       handlePointerDown = (e) => {

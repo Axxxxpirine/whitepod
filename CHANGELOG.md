@@ -13,6 +13,7 @@ All notable changes to Whitepod will be documented in this file.
 ### Fixed
 
 - Mouse wheel zoom: the wheel panned the map instead of zooming with smooth-scrolling mice (Logitech Logi Options+ sends each notch as a burst of small deltas, like a trackpad) and with the first notches of a macOS mouse. Every wheel and two-finger scroll now zooms, like most games and maps, easing the camera toward the cursor; a pinch zooms exactly. The left button drags the map in selection mode, and a "Deux doigts déplacent" setting lets trackpad players pan with two fingers (a classic wheel still zooms).
+- Belt tool: a click in the middle of a building with several free ports (storage, hub, converter) did nothing, and the second click also dropped the first one. Any click on the building now picks its best free port, and a click on a building with no free port of the needed kind flashes it red.
 
 ### Removed
 
