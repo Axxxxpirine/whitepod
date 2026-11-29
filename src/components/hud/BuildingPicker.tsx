@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect } from 'react';
-import { Lock } from 'lucide-react';
 import { beltTypeId, getBuildingType } from '@/game/data/buildingCatalog';
 import type { GameEngine } from '@/game/engine/GameEngine';
 import {
   beltToolLabel,
+  entryDescription,
   entryVariants,
   nextBeltTool,
   nextBuildingTool,
@@ -17,7 +17,8 @@ import { getToolbarIcon, getVariantMark } from '@/game/ui/toolbarIcons';
 import type { BeltTier, SelectedTool } from '@/game/types';
 import { digitOf } from '@/game/input/keyboardShortcuts';
 import { useGameStore } from '@/store/useGameStore';
-import { HoverTooltip, Icon } from '@/components/ui';
+import { Icon, Slot, Tooltip, type SlotState } from '@/components/ui';
+import { BuildTooltip } from './BuildTooltip';
 import { CostList } from './CostList';
 
 function isEntryActive(entry: ToolbarEntry, tool: SelectedTool): boolean {
@@ -53,6 +54,14 @@ function entryLabel(entry: ToolbarEntry, tool: SelectedTool): string {
   return (typeId === entry.typeId ? entry.label : undefined) ?? getBuildingType(typeId)?.name ?? typeId;
 }
 
+/** Key of the sentence describing what the entry stands for right now (see `entryDescription`). */
+function entryDescriptionKey(entry: ToolbarEntry, tool: SelectedTool): string {
+  const tier = beltTierFor(entry, tool);
+  if (tier === 'fast') return beltTypeId('fast', 'straight');
+  if (entry.kind === 'building') return entryTypeId(entry, tool);
+  return entry.tool;
+}
+
 /** Lock hint of a building entry; tools (belt, energy link) are always available. */
 function entryLockedHint(entry: ToolbarEntry, engine: GameEngine | null): string | null {
   return entry.kind === 'building' ? lockedHint(engine, 'buildings', entry.typeId) : null;
@@ -72,16 +81,6 @@ function entryCost(entry: ToolbarEntry, tool: SelectedTool, engine: GameEngine |
   if (typeId === null) return { lines: [], perSegment: false };
   const cost = engine.getBuildingCost(typeId);
   return { lines: costLines(cost, engine.getMissingResources(cost)), perSegment: entry.kind === 'tool' };
-}
-
-function hexColor(n: number): string {
-  return `#${n.toString(16).padStart(6, '0')}`;
-}
-
-function ringStyle(color: number): React.CSSProperties {
-  // 1px architectural hairline ring matching the family token — replaces the
-  // old 2px glow boxShadow per DESIGN.md (no drop shadows, hairlines only).
-  return { boxShadow: `0 0 0 1px ${hexColor(color)}` };
 }
 
 function BuildingPickerView() {
@@ -135,7 +134,7 @@ function BuildingPickerView() {
   }, [selectEntry]);
 
   return (
-    <div role="toolbar" aria-label="Sélection de bâtiment" className="flex items-start gap-1">
+    <div role="toolbar" aria-label="Sélection de bâtiment" className="flex items-start gap-1.5">
       {toolbarEntries.map((entry) => {
         const active = isEntryActive(entry, selectedTool);
         const key = entry.kind === 'building' ? `building:${entry.typeId}` : `tool:${entry.tool}`;
@@ -144,99 +143,61 @@ function BuildingPickerView() {
         const locked = lockHint !== null;
         const cost = locked ? null : entryCost(entry, selectedTool, engine);
         const short = cost?.lines.some((line) => line.missing > 0) ?? false;
-        const tooltip = [
-          `${label} (${entry.shortcut.toUpperCase()})`,
-          locked ? lockHint : null,
-          short ? 'Ressources insuffisantes' : null,
-        ].filter(Boolean).join(' · ');
+        const state: SlotState = locked ? 'locked' : active ? 'active' : short ? 'unaffordable' : 'idle';
+        const hotkey = entry.shortcut.toUpperCase();
         const tooltipId = `${key.replace(/[^a-z0-9_-]/gi, '-')}-tooltip`;
         const icon = getToolbarIcon(entry);
         const IconComponent = icon.kind === 'lucide' ? icon.Icon : null;
         const variantMark = active ? getVariantMark(selectedTool) : null;
 
         return (
-          <HoverTooltip key={key} content={tooltip} id={tooltipId}>
-            <div className="flex flex-col items-center gap-1">
-              <button
-                type="button"
-                onClick={() => selectEntry(entry)}
-                aria-pressed={active}
-                aria-disabled={locked || undefined}
-                aria-label={locked ? `${label}, verrouillé` : label}
-                aria-describedby={tooltipId}
-                className={[
-                  'relative flex h-14 w-14 cursor-pointer flex-col items-center justify-center',
-                  'overflow-hidden rounded-md border border-border transition-all',
-                  'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent',
-                  locked
-                    ? 'cursor-not-allowed bg-surface'
-                    : active
-                      ? 'bg-surface-2'
-                      : 'bg-surface hover:bg-surface-2',
-                ].join(' ')}
-                style={active ? ringStyle(entry.highlightColor) : undefined}
-              >
-                {/* Sprite or lucide icon */}
-                <div
-                  className={`flex h-8 w-8 items-center justify-center ${locked ? 'opacity-30 grayscale' : short ? 'opacity-50' : ''}`}
-                >
+          <Tooltip
+            key={key}
+            id={tooltipId}
+            content={
+              <BuildTooltip
+                hotkey={hotkey}
+                title={label}
+                description={entryDescription(entryDescriptionKey(entry, selectedTool))}
+                cost={cost}
+                lockedHint={lockHint}
+              />
+            }
+          >
+            <Slot
+              hotkey={hotkey}
+              state={state}
+              label={locked ? `${label}, verrouillé` : label}
+              describedBy={tooltipId}
+              onSelect={() => selectEntry(entry)}
+              art={
+                <>
                   {icon.kind === 'sprite' ? (
-                    <img
-                      src={icon.src}
-                      alt=""
-                      className="h-8 w-8 object-contain"
-                      draggable={false}
-                    />
+                    <img src={icon.src} alt="" className="size-12 object-contain" draggable={false} />
                   ) : (
-                    IconComponent && (
-                      <IconComponent
-                        className={`h-5 w-5 transition-colors ${active ? 'text-ink' : 'text-ink-muted'}`}
-                        strokeWidth={1.5}
-                      />
-                    )
+                    IconComponent && <Icon icon={IconComponent} size={36} strokeWidth={1.5} className="text-ink" />
                   )}
-                </div>
-
-                {locked && (
-                  <Icon icon={Lock} size={11} className="absolute left-1 top-1 text-ink-muted" aria-hidden="true" />
-                )}
-
-                {variantMark && (
-                  <Icon
-                    icon={variantMark}
-                    size={11}
-                    className="absolute bottom-1 left-1 text-accent"
-                    data-testid="variant-mark"
-                    aria-hidden="true"
-                  />
-                )}
-
-                {/* Shortcut badge — top-right corner */}
-                <span className="absolute right-1 top-0.5 tabular-nums text-[11px] text-ink-muted">
-                  {entry.shortcut.toUpperCase()}
-                </span>
-
-                {/* Family color strip — bottom edge, always visible */}
-                <div
-                  className={`absolute inset-x-0 bottom-0 h-0.5 transition-opacity ${entry.activeClass} ${active ? 'opacity-100' : locked ? 'opacity-0' : 'opacity-35'}`}
-                />
-              </button>
-              {cost && cost.lines.length > 0 && (
-                <span className="inline-flex items-baseline gap-0.5">
-                  <CostList
-                    lines={cost.lines}
-                    size="compact"
-                    label={cost.perSegment ? `Coût par segment de ${label}` : `Coût de ${label}`}
-                  />
-                  {cost.perSegment && (
-                    <span aria-hidden="true" className="text-[11px] leading-none text-ink-muted">
-                      /seg
-                    </span>
+                  {variantMark && (
+                    <Icon
+                      icon={variantMark}
+                      size={14}
+                      className="absolute bottom-1.5 left-1.5 text-phosphor"
+                      data-testid="variant-mark"
+                      aria-hidden="true"
+                    />
                   )}
-                </span>
-              )}
-            </div>
-          </HoverTooltip>
+                </>
+              }
+              cost={
+                cost && cost.lines.length > 0 ? (
+                  <>
+                    <CostList lines={cost.lines} size="compact" decorative />
+                    {cost.perSegment && <span aria-hidden="true">/seg</span>}
+                  </>
+                ) : undefined
+              }
+            />
+          </Tooltip>
         );
       })}
     </div>

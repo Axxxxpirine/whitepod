@@ -1,7 +1,8 @@
 import { DAY_NIGHT_CYCLE_SECONDS } from '@/game/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { GameHUD } from '@/components/GameHUD';
+import { DialogHost } from '@/components/ui/Dialog';
 import { useGameStore } from '@/store/useGameStore';
 import {
   BATTERY_BASIC_BUILDING_TYPE_ID,
@@ -9,6 +10,9 @@ import {
   EXTRACTOR_BUILDING_TYPE_ID,
   SOLAR_PANEL_BUILDING_TYPE_ID,
 } from '@/game/data/buildingCatalog';
+import { RESOURCE_ENTRIES } from '@/game/ui/resourcePresentation';
+import { describeSession, summarizeEngine } from '@/game/ui/sessionPresentation';
+import { resetDevConsoleForTests } from '@/components/hud/devConsoleStore';
 import { GameEngine } from '@/game/engine/GameEngine';
 import { Direction, ResourceType, TileType } from '@/game/types';
 
@@ -18,6 +22,14 @@ function makeEngine() {
   engine.grid.revealAll();
   return engine;
 }
+
+function zeroDelta() {
+  return Object.fromEntries(RESOURCE_ENTRIES.map((r) => [r.key, 0])) as Record<string, number> as never;
+}
+
+const openDev = () => fireEvent.click(screen.getByRole('button', { name: 'Outils de développement' }));
+
+const stat = (name: string) => within(screen.getByRole('group', { name }));
 
 function countUncoveredResources(engine: GameEngine): number {
   let total = 0;
@@ -36,6 +48,7 @@ describe('GameHUD', () => {
   afterEach(() => vi.restoreAllMocks());
 
   beforeEach(() => {
+    resetDevConsoleForTests();
     useGameStore.setState({
       engine: null,
       simulationTime: 0,
@@ -78,7 +91,7 @@ describe('GameHUD', () => {
 
     expect(screen.getByRole('button', { name: 'Extracteur' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Convoyeur' })).toBeInTheDocument();
-    expect(screen.getByText('12, 7')).toBeInTheDocument();
+    expect(screen.getByText('x 12 · y 7')).toBeInTheDocument();
   });
 
   it('activates extractor placement on first click', () => {
@@ -155,7 +168,7 @@ describe('GameHUD', () => {
     expect(screen.getByRole('button', { name: 'Supprimer le bâtiment' })).toBeInTheDocument();
   });
 
-  it('renders processor recipes as cards in the selected building panel and widens the panel', () => {
+  it('renders processor recipes as cards in the selected building inspector', () => {
     const engine = makeEngine();
     const buildingId = engine.placeBuilding(CONVERTER_BUILDING_TYPE_ID, { x: 8, y: 8 })!;
     useGameStore.setState({
@@ -172,9 +185,9 @@ describe('GameHUD', () => {
     expect(screen.queryByText(/\(\d+s\)/)).not.toBeInTheDocument();
 
     const heading = screen.getByRole('heading', { name: 'Convertisseur' });
-    const panel = heading.parentElement?.parentElement;
+    const panel = heading.closest('[data-variant="floating"]');
     expect(panel).not.toBeNull();
-    expect(panel).toHaveClass('w-[280px]');
+    expect(panel).toHaveClass('w-inspector');
   });
 
   it('renders the selected resource tooltip when a deposit is selected', () => {
@@ -305,13 +318,217 @@ describe('GameHUD', () => {
     expect(useGameStore.getState().pendingEnergyLinkSource).toBeNull();
   });
 
-  it('keeps the console toggle working via settings popover', () => {
+  it('keeps the dev panel collapsed to a header until it is expanded', () => {
     render(<GameHUD />);
 
-    // Open settings popover, then click Console
+    const header = screen.getByRole('button', { name: 'Outils de développement' });
+    expect(header).toHaveTextContent('DEV');
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('img', { name: 'Bot à l\'arrêt' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Démarrer' })).not.toBeInTheDocument();
+
+    fireEvent.click(header);
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
+
+    fireEvent.click(header);
+    expect(screen.queryByRole('button', { name: 'Démarrer' })).not.toBeInTheDocument();
+  });
+
+  it('opens the popovers out of flow, above the HUD, and only one at a time', () => {
+    render(<GameHUD />);
+    const row = document.querySelector('[data-hud="row"]') as HTMLElement;
+    expect(row.className).not.toMatch(/\bz-hud\b/);
+
+    openDev();
+    const dev = screen.getByRole('region', { name: 'Outils de développement' });
+    expect(dev.className).toMatch(/\babsolute\b/);
+    expect(dev.className).toMatch(/\bz-hud\b/);
+
     fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    expect(screen.queryByRole('region', { name: 'Outils de développement' })).not.toBeInTheDocument();
+    const settings = screen.getByText('Paramètres', { selector: 'span' }).closest('[data-variant]') as HTMLElement;
+    expect(settings.className).toMatch(/\babsolute\b/);
+    expect(settings.className).toMatch(/\bz-hud\b/);
+  });
+
+  it('keeps the dev tools open on a click outside the dock, closes them with their button or Escape', () => {
+    const gameEscape = vi.fn();
+    window.addEventListener('keydown', gameEscape);
+    render(<GameHUD />);
+    openDev();
+    fireEvent.mouseDown(document.body);
+    expect(screen.getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Démarrer' })).not.toBeInTheDocument();
+    // That Escape was for the popover, not for the game's cancel stack.
+    expect(gameEscape).not.toHaveBeenCalled();
+
+    openDev();
+    fireEvent.click(screen.getByRole('button', { name: 'Outils de développement' }));
+    expect(screen.queryByRole('button', { name: 'Démarrer' })).not.toBeInTheDocument();
+    window.removeEventListener('keydown', gameEscape);
+  });
+
+  it('closes the settings menu on a click outside the dock', () => {
+    render(<GameHUD />);
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    expect(screen.getByText('Volume musique')).toBeInTheDocument();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByText('Volume musique')).not.toBeInTheDocument();
+  });
+
+  it('keeps the console history when the dev tools are closed and opened again', () => {
+    useGameStore.setState({ engine: makeEngine() });
+    render(<GameHUD />);
+    openDev();
+    fireEvent.click(screen.getByRole('button', { name: /Console/ }));
+    const input = screen.getByPlaceholderText('engine.placeResource(10, 10, 1)');
+    fireEvent.change(input, { target: { value: '40 + 2' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByText('42')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Outils de développement' }));
+    expect(screen.queryByText('42')).not.toBeInTheDocument();
+    openDev();
+    expect(screen.getByText('> 40 + 2')).toBeInTheDocument();
+    expect(screen.getByText('42')).toBeInTheDocument();
+  });
+
+  it('lets dev rows wrap instead of overflowing the dev panel width', () => {
+    render(<GameHUD />);
+    openDev();
+    const dev = screen.getByRole('region', { name: 'Outils de développement' });
+    for (const label of ['Démarrer', 'Appliquer']) {
+      const row = within(dev).getByRole('button', { name: new RegExp(label) }).parentElement as HTMLElement;
+      expect(row.className).toMatch(/\bflex-wrap\b/);
+    }
+    const profile = within(dev).getByLabelText('Profil du bot');
+    expect(profile.className).toMatch(/\bmin-w-0\b/);
+    expect(dev.className).toMatch(/\bmax-w-\[calc\(100vw-2rem\)\]/);
+  });
+
+  it('shows the original slider captions while keeping the accessible names', () => {
+    render(<GameHUD />);
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    expect(screen.getByText('Volume musique')).toBeInTheDocument();
+    expect(screen.getByText('Volume effets')).toBeInTheDocument();
+    expect(screen.getAllByText('100%').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByLabelText('Volume de la musique')).toBeInTheDocument();
+    expect(screen.getByLabelText('Volume des effets')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Outils de simulation' }));
+    expect(screen.getByText('Temps (0h-24h)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Heure de la simulation')).toBeInTheDocument();
+  });
+
+  it('keeps the console toggle working from the dev panel', () => {
+    render(<GameHUD />);
+    openDev();
+
     fireEvent.click(screen.getByRole('button', { name: /Console/ }));
     expect(screen.getByPlaceholderText('engine.placeResource(10, 10, 1)')).toBeInTheDocument();
+  });
+
+  it('runs a console command against the engine', () => {
+    const engine = makeEngine();
+    useGameStore.setState({ engine });
+    render(<GameHUD />);
+    openDev();
+
+    fireEvent.click(screen.getByRole('button', { name: /Console/ }));
+    const input = screen.getByPlaceholderText('engine.placeResource(10, 10, 1)');
+    fireEvent.change(input, { target: { value: '40 + 2' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(screen.getByText('> 40 + 2')).toBeInTheDocument();
+    expect(screen.getByText('42')).toBeInTheDocument();
+  });
+
+  it('frames the dev tools as a dev panel and exports actions from it', () => {
+    render(<GameHUD />);
+    openDev();
+
+    const dev = document.querySelector('[data-variant="dev"]');
+    expect(dev).not.toBeNull();
+    expect(within(dev as HTMLElement).getByText('DEV')).toBeInTheDocument();
+    expect(within(dev as HTMLElement).getByRole('button', { name: /Exporter les actions/ })).toBeInTheDocument();
+    expect(within(dev as HTMLElement).getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
+  });
+
+  it('offers the UI size slider (80 to 130 %, step 10) in the settings menu', () => {
+    useGameStore.setState({ uiScale: 1, effectiveUiScale: 1 });
+    render(<GameHUD />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    const slider = screen.getByLabelText("Taille de l'interface");
+    expect(slider).toHaveAttribute('min', '80');
+    expect(slider).toHaveAttribute('max', '130');
+    expect(slider).toHaveAttribute('step', '10');
+    expect(slider).toHaveValue('100');
+
+    fireEvent.change(slider, { target: { value: '120' } });
+
+    expect(useGameStore.getState().uiScale).toBeCloseTo(1.2);
+    useGameStore.setState({ uiScale: 1, effectiveUiScale: 1 });
+  });
+
+  it('toggles link-after-placement from the settings menu', () => {
+    useGameStore.setState({ linkSolarOnPlacement: true });
+    render(<GameHUD />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Lier après pose' }));
+
+    expect(useGameStore.getState().linkSolarOnPlacement).toBe(false);
+  });
+
+  it('keeps the dev tools reachable in campaign', () => {
+    const engine = new GameEngine(640, 480, { gameMode: 'campaign' });
+    engine.generateMap(42);
+    useGameStore.setState({ engine });
+    render(<GameHUD />);
+    openDev();
+
+    expect(screen.getByRole('button', { name: 'Démarrer' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Outils de simulation' }));
+    expect(screen.getByText('Générateur de scénarios')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Console/ })).toBeInTheDocument();
+  });
+
+  it('summarises a long absence for seven seconds, with the unchanged copy', () => {
+    vi.useFakeTimers();
+    try {
+      useGameStore.setState({
+        idleSummary: {
+          appliedSeconds: 5400,
+          capped: true,
+          resourceDelta: { ...(zeroDelta() as object), regolith: 12 } as never,
+        },
+      });
+      render(<GameHUD />);
+
+      const toast = screen.getByText('Progression hors ligne').closest('[role="status"]') as HTMLElement;
+      expect(toast).toHaveTextContent('1 h 30 min');
+      expect(toast).toHaveTextContent('+12 régolithe');
+      expect(toast).toHaveTextContent('Limite de 8 h atteinte.');
+
+      act(() => {
+        vi.advanceTimersByTime(7000);
+      });
+      expect(useGameStore.getState().idleSummary).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores an absence shorter than a minute', () => {
+    useGameStore.setState({
+      idleSummary: { appliedSeconds: 30, capped: false, resourceDelta: zeroDelta() },
+    });
+    render(<GameHUD />);
+    expect(screen.queryByText('Progression hors ligne')).not.toBeInTheDocument();
   });
 
   it('opens the main menu from the settings popover', () => {
@@ -332,6 +549,7 @@ describe('GameHUD', () => {
     useGameStore.setState({ botControls: { start, stop } });
 
     render(<GameHUD />);
+    openDev();
 
     fireEvent.click(screen.getByRole('button', { name: 'Démarrer' }));
     expect(start).toHaveBeenCalled();
@@ -343,32 +561,66 @@ describe('GameHUD', () => {
     expect(stop).toHaveBeenCalled();
   });
 
-  it('replaces a continued campaign with a new seed only after confirmation and keeps its mode', () => {
+  it('replaces a continued campaign with a new seed only after confirmation and keeps its mode', async () => {
     const engine = new GameEngine(640, 480, { gameMode: 'campaign' });
     engine.generateMap(42);
     useGameStore.setState({ engine, newGameMode: 'sandbox', selectedBotProfileId: 'master', seedInput: '42' });
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
 
-    render(<GameHUD />);
+    render(<><GameHUD /><DialogHost /></>);
+    openDev();
 
     fireEvent.change(screen.getByLabelText('Profil du bot'), { target: { value: 'connector' } });
     fireEvent.change(screen.getByLabelText('Graine de la carte'), { target: { value: '77' } });
     fireEvent.click(screen.getByRole('button', { name: /Appliquer/ }));
 
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Effacer la partie en cours ?');
+    const body = screen.getByText(/^Pour recommencer avec la graine 77, la partie en cours sera effacée\./);
+    // The summary of the game it replaces sits on its own line.
+    expect(body.textContent).toBe('Pour recommencer avec la graine 77, la partie en cours sera effacée.\n' + describeSession(summarizeEngine(engine)));
+    expect(body.className).toMatch(/\bwhitespace-pre-line\b/);
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(useGameStore.getState().engine).toBe(engine);
     expect(useGameStore.getState().sessionEpoch).toBe(0);
+
     fireEvent.keyDown(screen.getByLabelText('Graine de la carte'), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Effacer et continuer' }));
+    await waitFor(() => expect(useGameStore.getState().sessionEpoch).toBe(1));
     expect(useGameStore.getState().newGameMode).toBe('campaign');
     expect(useGameStore.getState().selectedBotProfileId).toBe('connector');
     expect(useGameStore.getState().seedInput).toBe('77');
-    expect(useGameStore.getState().sessionEpoch).toBe(1);
+  });
+
+  it('opens a single dialog when Apply is double-clicked', async () => {
+    const engine = new GameEngine(640, 480, { gameMode: 'campaign' });
+    engine.generateMap(42);
+    useGameStore.setState({ engine, seedInput: '42' });
+
+    render(<><GameHUD /><DialogHost /></>);
+    openDev();
+
+    fireEvent.change(screen.getByLabelText('Graine de la carte'), { target: { value: '77' } });
+    const apply = screen.getByRole('button', { name: /Appliquer/ });
+    fireEvent.click(apply);
+    fireEvent.click(apply);
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    // A queued second dialog would reappear once the first closes.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    // The guard is released: a later click opens a dialog again.
+    fireEvent.click(apply);
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
   });
 
   it('keeps the active world when Apply is used with the same seed', () => {
     const engine = makeEngine();
     useGameStore.setState({ engine, seedInput: String(engine.mapSeed) });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<GameHUD />);
+    openDev();
     fireEvent.click(screen.getByRole('button', { name: /Appliquer/ }));
     fireEvent.keyDown(screen.getByLabelText('Graine de la carte'), { key: 'Enter' });
     expect(useGameStore.getState().engine).toBe(engine);
@@ -379,9 +631,18 @@ describe('GameHUD', () => {
     render(<GameHUD />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
-    fireEvent.change(screen.getByLabelText('Volume des effets'), { target: { value: '0.42' } });
+    fireEvent.change(screen.getByLabelText('Volume des effets'), { target: { value: '42' } });
 
     expect(useGameStore.getState().sfxVolume).toBeCloseTo(0.42);
+  });
+
+  it('updates music volume from the settings popover', () => {
+    render(<GameHUD />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Paramètres' }));
+    fireEvent.change(screen.getByLabelText('Volume de la musique'), { target: { value: '30' } });
+
+    expect(useGameStore.getState().musicVolume).toBeCloseTo(0.3);
   });
 
   it('does not re-render the toolbar when the pointer moves or the clock ticks', () => {
@@ -394,12 +655,12 @@ describe('GameHUD', () => {
     act(() => {
       useGameStore.getState().setHoverTile({ x: 3, y: 4 });
     });
-    expect(screen.getByText('3, 4')).toBeInTheDocument();
+    expect(screen.getByText('x 3 · y 4')).toBeInTheDocument();
     act(() => {
       useGameStore.getState().setHoverTile({ x: 5, y: 4 });
       useGameStore.getState().setSimulationTime(0.51);
     });
-    expect(screen.getByText('5, 4')).toBeInTheDocument();
+    expect(screen.getByText('x 5 · y 4')).toBeInTheDocument();
     expect(screen.getByText(/12:14/)).toBeInTheDocument();
     expect(priced).not.toHaveBeenCalled();
 
@@ -434,11 +695,12 @@ describe('GameHUD', () => {
 
     expect(screen.getByText('Surplus')).toBeInTheDocument();
     expect(screen.getByText('+6 kW')).toBeInTheDocument();
-    expect(screen.getByText('Prod. 10 kW')).toBeInTheDocument();
-    expect(screen.getByText('Utilisée 4 kW')).toBeInTheDocument();
-    expect(screen.getByText('Demande 4 kW')).toBeInTheDocument();
-    expect(screen.queryByText('Non servie 0 kW')).not.toBeInTheDocument();
-    expect(screen.getByText('Réserve 41 / 240 kWh')).toBeInTheDocument();
+    expect(stat('Produite').getByText('10 kW')).toBeInTheDocument();
+    expect(stat('Utilisée').getByText('4 kW')).toBeInTheDocument();
+    expect(screen.queryByText('Non servie')).not.toBeInTheDocument();
+    // 41 of 240 kWh, read as a share of the capacity (the absolute figures sit in the tooltip).
+    expect(stat('Réserve').getByText('17 %')).toBeInTheDocument();
+    expect(screen.getByText('41 / 240 kWh')).toBeInTheDocument();
   });
 
   it('updates solar production and battery charge when only the simulation clock changes', () => {
@@ -449,17 +711,16 @@ describe('GameHUD', () => {
     engine.connectBuildings(solar, battery);
     useGameStore.setState({ engine, simulationTime: 0.25, selectedBuildingId: battery, selectedBuildingAnchor: { x: 120, y: 160 } });
     render(<GameHUD />);
-    expect(screen.getByText('Prod. 0 kW')).toBeInTheDocument();
+    expect(stat('Produite').getByText('0 kW')).toBeInTheDocument();
     act(() => {
       // Dawn to noon: a quarter of a cycle, frame by frame.
       for (let i = 0; i < (DAY_NIGHT_CYCLE_SECONDS / 4) * 60; i++) engine.update(1 / 60);
       useGameStore.getState().setSimulationTime(engine.simulationTime);
     });
-    expect(screen.getByText('Prod. 10 kW')).toBeInTheDocument();
-    // Global HUD line and selected battery panel use the same word for stored energy.
-    expect(screen.getByText('Réserve 46 / 240 kWh')).toBeInTheDocument();
-    expect(screen.getByText('Réserve')).toBeInTheDocument();
-    expect(screen.getByText('46 / 240 kWh')).toBeInTheDocument();
+    expect(stat('Produite').getByText('10 kW')).toBeInTheDocument();
+    // Global HUD readout and selected battery panel use the same word for stored energy.
+    expect(stat('Réserve').getByText('19 %')).toBeInTheDocument();
+    expect(screen.getAllByText('46 / 240 kWh').length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows deficit and unmet demand without ambiguous energy labels', () => {
@@ -484,10 +745,9 @@ describe('GameHUD', () => {
 
     expect(screen.getByText('Déficit')).toBeInTheDocument();
     expect(screen.getByText('-2 kW')).toBeInTheDocument();
-    expect(screen.getByText('Prod. 10 kW')).toBeInTheDocument();
-    expect(screen.getByText('Utilisée 12 kW')).toBeInTheDocument();
-    expect(screen.getByText('Demande 12 kW')).toBeInTheDocument();
-    expect(screen.queryByText('Non servie 0 kW')).not.toBeInTheDocument();
+    expect(stat('Produite').getByText('10 kW')).toBeInTheDocument();
+    expect(stat('Utilisée').getByText('12 kW')).toBeInTheDocument();
+    expect(screen.queryByText('Non servie')).not.toBeInTheDocument();
     expect(screen.queryByText('↑')).not.toBeInTheDocument();
     expect(screen.queryByText('↓')).not.toBeInTheDocument();
   });
@@ -507,8 +767,9 @@ describe('GameHUD', () => {
     // 10 kW for 12 kW of extractors and no battery: everything is stopped.
     expect(screen.getByText('Déficit')).toBeInTheDocument();
     expect(screen.getByText('-2 kW')).toBeInTheDocument();
-    expect(screen.getByText('Utilisée 0 kW')).toBeInTheDocument();
-    expect(screen.getByText('Non servie 12 kW')).toBeInTheDocument();
+    expect(stat('Utilisée').getByText('0 kW')).toBeInTheDocument();
+    expect(within(screen.getByTestId('unserved-load')).getByText('12 kW')).toBeInTheDocument();
+    expect(screen.getByText('Non servie')).toBeInTheDocument();
     expect(screen.queryByText('Surplus')).not.toBeInTheDocument();
   });
 
@@ -529,7 +790,6 @@ describe('GameHUD', () => {
     render(<GameHUD />);
 
     expect(screen.getByText('Surplus réseau')).toBeInTheDocument();
-    expect(screen.getByText('Demande 4 kW')).toBeInTheDocument();
     expect(screen.queryByText('Bilan réseau')).not.toBeInTheDocument();
   });
 
@@ -569,19 +829,22 @@ describe('GameHUD', () => {
     expect(screen.getByRole('button', { name: /Complexe/i })).toBeInTheDocument();
   });
 
-  it('only replaces the current campaign with a generated sandbox after confirmation', () => {
+  it('only replaces the current campaign with a generated sandbox after confirmation', async () => {
     const engine = new GameEngine(640, 480, { gameMode: 'campaign' });
     engine.generateMap(42);
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     useGameStore.setState({ engine, simulationTime: 0 });
-    render(<GameHUD />);
+    render(<><GameHUD /><DialogHost /></>);
 
     fireEvent.click(screen.getByRole('button', { name: 'Outils de simulation' }));
     fireEvent.click(screen.getByRole('button', { name: /Simple/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 
     expect(useGameStore.getState().engine).toBe(engine);
     expect(useGameStore.getState().sessionEpoch).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: /Simple/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Effacer et continuer' }));
+    await waitFor(() => expect(useGameStore.getState().sessionEpoch).toBe(1));
 
     const state = useGameStore.getState();
     expect(state.engine?.gameMode).toBe('sandbox');

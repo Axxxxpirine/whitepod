@@ -18,9 +18,14 @@ export interface MinimapLayout {
   readonly gridHeight: number;
 }
 
-/** On-screen size and inset of the minimap, pinned to the top-right corner. */
-export const MINIMAP_WIDTH = 180;
-export const MINIMAP_MARGIN = 20;
+/**
+ * On-screen size and inset of the minimap, in unscaled px, pinned to the top-right corner.
+ * The DOM `MinimapFrame` (margin, then padding around the map) and the Pixi renderer both
+ * read these, and both multiply by the same UI scale.
+ */
+export const MINIMAP_WIDTH = 232;
+export const MINIMAP_MARGIN = 16;
+export const MINIMAP_FRAME_PADDING = 8;
 
 export interface MinimapPoint {
   readonly x: number;
@@ -92,8 +97,25 @@ export function minimapCircleRadius(layout: MinimapLayout, radius: number): numb
   return radius * layout.scale;
 }
 
+/** Map width in screen px at a UI scale (whole pixels: the renderer sizes its sprite from it). */
+export function minimapPixelWidth(scale: number): number {
+  return Math.round(MINIMAP_WIDTH * scale);
+}
+
+/** Screen-px layout of the map itself (inside the frame padding) at a UI scale. */
+export function scaledMinimapLayout(scale: number): MinimapLayout {
+  return createMinimapLayout(minimapPixelWidth(scale));
+}
+
+/** Distance from the screen edge (top and right) to the map, frame padding included. */
+export function minimapInset(scale: number): number {
+  return (MINIMAP_MARGIN + MINIMAP_FRAME_PADDING) * scale;
+}
+
 /**
- * Screen y just below the minimap, for HUD panels stacked under it in the
+ * Screen y just below the minimap frame, for HUD panels stacked under it in the
  * top-right zone.
  */
-export const MINIMAP_SCREEN_BOTTOM = MINIMAP_MARGIN + createMinimapLayout(MINIMAP_WIDTH).height;
+export function minimapScreenBottom(scale: number): number {
+  return (MINIMAP_MARGIN + MINIMAP_FRAME_PADDING * 2) * scale + createMinimapLayout(MINIMAP_WIDTH).height * scale;
+}

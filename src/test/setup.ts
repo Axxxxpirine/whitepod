@@ -32,3 +32,13 @@ Object.defineProperty(window, 'localStorage', {
   value: storage,
   writable: true,
 });
+
+// jsdom has no ResizeObserver; the HUD observes its own size. Tests that need to
+// drive it stub their own (see useUiScale.test.tsx).
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}

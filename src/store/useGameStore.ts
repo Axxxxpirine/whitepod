@@ -3,6 +3,7 @@ import type { GameEngine } from '@/game/engine/GameEngine';
 import type { IdleCatchupResult } from '@/game/idle/IdleCatchup';
 import { clearPersistedSession } from '@/game/persistence/sessionStorage';
 import {
+  clampUiScale,
   getDefaultSettings,
   loadPersistedSettings,
   savePersistedSettings,
@@ -29,6 +30,10 @@ interface GameState {
   botsInCampaign: boolean;
   musicVolume: number;
   sfxVolume: number;
+  /** Chosen UI size (persisted). */
+  uiScale: number;
+  /** Scale actually applied after automatic reduction to fit the window (not persisted). */
+  effectiveUiScale: number;
   selectedTool: SelectedTool;
   hoverTile: { x: number; y: number } | null;
   selectedBuildingId: BuildingId | null;
@@ -69,6 +74,8 @@ interface GameState {
   setBotsInCampaign: (value: boolean) => void;
   setMusicVolume: (value: number) => void;
   setSfxVolume: (value: number) => void;
+  setUiScale: (value: number) => void;
+  setEffectiveUiScale: (value: number) => void;
   setSelectedTool: (tool: SelectedTool) => void;
   setHoverTile: (tile: { x: number; y: number } | null) => void;
   setSelectedBuilding: (id: BuildingId | null) => void;
@@ -114,6 +121,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   botsInCampaign: false,
   musicVolume: loadedSettings.musicVolume ?? defaultSettings.musicVolume,
   sfxVolume: loadedSettings.sfxVolume ?? defaultSettings.sfxVolume,
+  uiScale: loadedSettings.uiScale ?? defaultSettings.uiScale,
+  effectiveUiScale: loadedSettings.uiScale ?? defaultSettings.uiScale,
   selectedTool: { kind: 'select' },
   hoverTile: null,
   selectedBuildingId: null,
@@ -149,15 +158,27 @@ export const useGameStore = create<GameState>((set, get) => ({
   setMusicVolume: (value) =>
     set((state) => {
       const musicVolume = Math.min(1, Math.max(0, value));
-      savePersistedSettings({ musicVolume, sfxVolume: state.sfxVolume });
+      savePersistedSettings({ musicVolume, sfxVolume: state.sfxVolume, uiScale: state.uiScale });
       return { musicVolume };
     }),
   setSfxVolume: (value) =>
     set((state) => {
       const sfxVolume = Math.min(1, Math.max(0, value));
-      savePersistedSettings({ musicVolume: state.musicVolume, sfxVolume });
+      savePersistedSettings({ musicVolume: state.musicVolume, sfxVolume, uiScale: state.uiScale });
       return { sfxVolume };
     }),
+  setUiScale: (value) =>
+    set((state) => {
+      const uiScale = clampUiScale(value);
+      savePersistedSettings({
+        musicVolume: state.musicVolume,
+        sfxVolume: state.sfxVolume,
+        uiScale,
+      });
+      // Until the HUD measures again, the new choice applies as is.
+      return { uiScale, effectiveUiScale: uiScale };
+    }),
+  setEffectiveUiScale: (value) => set({ effectiveUiScale: value }),
   setSelectedTool: (tool) =>
     set((state) => ({
       selectedTool: tool,

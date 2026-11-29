@@ -24,6 +24,14 @@ export interface SpriteAssetSpec {
   readonly displayHeightTiles: number;
   readonly anchor: SpriteAnchor;
   readonly kind: SpriteAssetKind;
+  /** Where the status light sits, as fractions of the footprint. */
+  readonly lightAnchor?: { readonly x: number; readonly y: number };
+}
+
+export const DEFAULT_LIGHT_ANCHOR = { x: 0.85, y: 0.15 } as const;
+
+export function getLightAnchor(typeId: BuildingTypeId): { readonly x: number; readonly y: number } {
+  return BUILDING_SPRITE_SPECS.get(typeId)?.lightAnchor ?? DEFAULT_LIGHT_ANCHOR;
 }
 
 function buildingSprite(typeId: BuildingTypeId, name = typeId): [BuildingTypeId, SpriteAssetSpec] {

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { EXTRACTOR_BUILDING_TYPE_ID, getBuildingType } from '@/game/data/buildingCatalog';
 import { GameEngine } from '@/game/engine/GameEngine';
-import { getPlacementPreviewModel } from '@/game/renderer/placementPreviewModel';
+import { PIXI } from '@/design/tokens';
+import {
+  getPlacementCostLabel,
+  getPlacementPreviewModel,
+  getPreviewPalette,
+  type BeltPlacementPreviewModel,
+} from '@/game/renderer/placementPreviewModel';
 import { Direction, ResourceType, TileType, type SelectedTool } from '@/game/types';
 
 function makeEngine() {
@@ -141,5 +147,50 @@ describe('getPlacementPreviewModel', () => {
     );
 
     expect(preview).toEqual(beltPreview);
+  });
+});
+
+describe('placement preview palette and cost label', () => {
+  it('paints valid ghosts phosphor (12 % tint) and invalid ones red, from the tokens', () => {
+    const valid = getPreviewPalette(true);
+    const invalid = getPreviewPalette(false);
+    expect(valid).toMatchObject({ fill: PIXI.phosphor, stroke: PIXI.phosphor, fillAlpha: 0.12 });
+    expect(invalid).toMatchObject({ fill: PIXI.red, stroke: PIXI.red });
+    expect(valid.obstruction).toBe(PIXI.red);
+    expect(invalid.obstruction).toBe(PIXI.red);
+  });
+
+  it('words the building cost, red when the stock lacks it', () => {
+    const engine = makeEngine();
+    const preview = getPlacementPreviewModel(
+      engine,
+      { kind: 'building', buildingType: EXTRACTOR_BUILDING_TYPE_ID },
+      { x: 10, y: 10 },
+      null,
+      Direction.North,
+    )!;
+    const cost = engine.getBuildingCost(EXTRACTOR_BUILDING_TYPE_ID);
+    const label = getPlacementCostLabel(engine, preview);
+    if (cost.length === 0) expect(label).toBeNull();
+    else expect(label!.tag).toContain(String(cost[0]!.amount));
+  });
+
+  it('counts the tiles of a belt route and flags a missing resource', () => {
+    const engine = makeEngine();
+    const belt: BeltPlacementPreviewModel = {
+      kind: 'belt',
+      tiles: [
+        { coord: { x: 1, y: 1 }, tint: 0 },
+        { coord: { x: 2, y: 1 }, tint: 0 },
+      ],
+      isValid: true,
+      cost: [{ resourceType: ResourceType.Regolith, amount: 4 }],
+      missing: [{ resourceType: ResourceType.Regolith, amount: 1 }],
+    };
+    expect(getPlacementCostLabel(engine, belt)).toEqual({ tag: '4 Régolithe · 2 cases', missing: true });
+    expect(getPlacementCostLabel(engine, { ...belt, cost: [], missing: [], tiles: [belt.tiles[0]!] })).toEqual({
+      tag: '1 case',
+      missing: false,
+    });
   });
 });

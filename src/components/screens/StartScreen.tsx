@@ -6,41 +6,31 @@ import { isWorldStorageEvent } from '@/game/persistence/sessionSlots';
 import { describeSession, gameModeLabel, summarizeEngine } from '@/game/ui/sessionPresentation';
 import { useGameStore } from '@/store/useGameStore';
 import { cn } from '@/lib/utils';
-
-/** Ghosted tile grid behind the menu (DESIGN.md: hairline grid, intentional decoration). */
-const GRID_BACKGROUND: React.CSSProperties = {
-  backgroundImage:
-    'linear-gradient(var(--color-grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--color-grid-line) 1px, transparent 1px)',
-  backgroundSize: '32px 32px',
-};
+import { Button, Divider, Kicker, Panel, TextInput, Title, useSwallowGameKeys } from '@/components/ui';
+import { DESIGN_TOKENS } from '@/design/tokens';
 
 interface MenuItemProps {
   readonly title: string;
   readonly detail: ReactNode;
   readonly onClick: () => void;
+  readonly variant?: 'primary' | 'secondary';
   readonly autoFocus?: boolean;
   /** Shown but inert (e.g. a new game while the seed is not a number). */
   readonly disabled?: boolean;
 }
 
-function MenuItem({ title, detail, onClick, autoFocus, disabled = false }: MenuItemProps) {
+function MenuItem({ title, detail, onClick, variant = 'secondary', autoFocus, disabled = false }: MenuItemProps) {
   return (
-    <button
-      type="button"
+    <Button
+      variant={variant}
       onClick={disabled ? undefined : onClick}
       autoFocus={autoFocus}
       aria-disabled={disabled || undefined}
-      className={cn(
-        'flex w-full flex-col items-start gap-0.5 border-b border-l-2 border-b-border border-l-transparent',
-        'px-3 py-3 text-left transition-colors duration-[var(--duration-hover)] focus-visible:outline-none',
-        disabled
-          ? 'cursor-not-allowed opacity-50 focus-visible:border-l-border'
-          : 'cursor-pointer hover:border-l-accent hover:bg-surface focus-visible:border-l-accent focus-visible:bg-surface',
-      )}
+      className={cn('w-full flex-col items-start gap-0.5 px-4 py-3 text-left', disabled && 'cursor-not-allowed opacity-40')}
     >
-      <span className="text-sm font-medium text-ink">{title}</span>
-      <span className="text-xs text-ink-muted">{detail}</span>
-    </button>
+      <span>{title}</span>
+      <span className="text-caption font-normal normal-case tracking-normal opacity-80">{detail}</span>
+    </Button>
   );
 }
 
@@ -92,18 +82,17 @@ export function StartScreen() {
   };
 
   // Modal: game shortcuts (tools, camera) must not fire under the menu.
-  // Escape backs out of the confirmation, then out of the menu when in play.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      e.stopPropagation();
+  // Escape backs out of the confirmation, then out of the menu when in play
+  // (a dialog opened over the menu takes the Escape for itself).
+  useSwallowGameKeys(true, {
+    layer: DESIGN_TOKENS.layer.screen,
+    onKey: (e) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
       if (pendingMode) cancelNewGame();
       else if (sessionStarted) resumeSession();
-    };
-    window.addEventListener('keydown', onKey, { capture: true });
-    return () => window.removeEventListener('keydown', onKey, { capture: true });
-  }, [pendingMode, sessionStarted, resumeSession, cancelNewGame]);
+    },
+  });
 
   return (
     <div
@@ -111,61 +100,55 @@ export function StartScreen() {
       aria-modal="true"
       aria-labelledby="start-screen-title"
       className={cn(
-        'pointer-events-auto fixed inset-0 z-[60] flex items-center overflow-y-auto select-none',
-        sessionStarted ? 'bg-bg/90 backdrop-blur-md' : 'bg-bg',
+        'pointer-events-auto fixed inset-0 z-screen flex items-center overflow-y-auto select-none bg-regolith',
+        sessionStarted && 'backdrop-blur-md',
       )}
     >
-      <div className="pointer-events-none absolute inset-0 opacity-40" style={GRID_BACKGROUND} aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-0 bg-fog" aria-hidden="true" />
 
-      <div className="relative w-full max-w-[380px] px-4 sm:ml-[8vw]">
-        <p className="label text-ink-muted">Avant-poste lunaire</p>
-        <h1 id="start-screen-title" className="panel-title text-[32px] leading-[1.15] text-ink">
+      <Panel className="relative mx-4 w-full max-w-[26rem] p-6 sm:ml-[8vw]">
+        <Kicker tone="phosphor">Avant-poste lunaire</Kicker>
+        <Title as="h1" id="start-screen-title" className="mt-1 text-data-xl">
           Whitepod
-        </h1>
-        <p className="mt-1 text-[11px] text-ink-muted">Architecte d'un système automatisé</p>
+        </Title>
+        <p className="mt-1 text-caption text-ink-muted">Architecte d'un système automatisé</p>
 
         {saveTakenOver && (
-          <p role="status" className="mt-2 text-xs text-ink-muted">La partie a été ouverte dans un autre onglet.</p>
+          <p role="status" className="mt-3 text-small text-ink-muted">La partie a été ouverte dans un autre onglet.</p>
         )}
 
         {saveUnreadable && (
-          <p role="alert" className="mt-2 text-xs text-accent-warm">
+          <p role="alert" className="mt-3 text-small text-amber">
             La partie enregistrée n'a pas pu être relue. Elle est conservée ; une nouvelle partie la remplacera.
           </p>
         )}
 
+        <Divider className="my-4" />
+
         {pendingMode ? (
-          <div role="alertdialog" aria-labelledby="start-screen-confirm" className="mt-8 border-t border-border pt-4">
-            <p id="start-screen-confirm" className="text-sm text-ink">
+          <div role="alertdialog" aria-labelledby="start-screen-confirm">
+            <p id="start-screen-confirm" className="text-body text-ink">
               Commencer une partie en {gameModeLabel(pendingMode).toLowerCase()} efface la partie en cours.
             </p>
-            {current && <p className="mt-1 tabular-nums text-xs text-ink-muted">{describeSession(current)}</p>}
+            {current && <p className="mt-1 font-mono tabular-nums text-small text-ink-muted">{describeSession(current)}</p>}
             <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                autoFocus
-                onClick={() => confirmNewGame(pendingMode)}
-                className="label cursor-pointer rounded-sm border border-error bg-error/10 px-3 py-1 text-error transition-colors hover:bg-error/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-error"
-              >
+              <Button variant="danger" autoFocus onClick={() => confirmNewGame(pendingMode)}>
                 Effacer et commencer
-              </button>
-              <button
-                type="button"
-                onClick={cancelNewGame}
-                className="label cursor-pointer rounded-sm border border-border bg-surface px-3 py-1 text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-              >
+              </Button>
+              <Button variant="secondary" onClick={cancelNewGame}>
                 Annuler
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
           <>
-            <nav aria-label="Menu principal" className="mt-8 flex flex-col border-t border-border">
+            <nav aria-label="Menu principal" className="flex flex-col gap-2">
               {current && (
                 <MenuItem
                   title={sessionStarted ? 'Reprendre la partie' : 'Continuer'}
                   detail={<span className="tabular-nums">{describeSession(current)}</span>}
                   onClick={resumeSession}
+                  variant="primary"
                   autoFocus
                 />
               )}
@@ -173,6 +156,7 @@ export function StartScreen() {
                 title="Nouvelle campagne"
                 detail="La base réclame des livraisons, chaque palier débloque la suite"
                 onClick={() => choose(GameMode.Campaign)}
+                variant={current ? 'secondary' : 'primary'}
                 autoFocus={!current}
                 disabled={!seedValid}
               />
@@ -184,30 +168,26 @@ export function StartScreen() {
               />
             </nav>
 
-            <div className="mt-6 flex flex-col gap-1">
-              <label htmlFor={seedId} className="label text-ink-muted">
-                Graine de la carte
+            <div className="mt-5 flex flex-col gap-1">
+              <label htmlFor={seedId}>
+                <Kicker>Graine de la carte</Kicker>
               </label>
-              <input
+              <TextInput
                 id={seedId}
-                type="text"
                 inputMode="numeric"
                 value={seed}
                 onChange={(e) => setSeed(e.target.value)}
                 aria-invalid={!seedValid}
                 aria-describedby={seedHintId}
-                className={cn(
-                  'w-32 rounded-sm border bg-surface px-2 py-1 tabular-nums text-sm text-ink outline-none',
-                  seedValid ? 'border-border focus:border-accent' : 'border-accent-warm',
-                )}
+                className={cn('w-36 tabular-nums', !seedValid && 'text-amber')}
               />
-              <span id={seedHintId} className={cn('text-[11px]', seedValid ? 'text-ink-muted' : 'text-accent-warm')}>
+              <span id={seedHintId} className={cn('text-caption', seedValid ? 'text-ink-muted' : 'text-amber')}>
                 {seedValid ? 'Pour une nouvelle partie. Même graine, même carte.' : 'La graine doit être un nombre entier.'}
               </span>
             </div>
           </>
         )}
-      </div>
+      </Panel>
     </div>
   );
 }

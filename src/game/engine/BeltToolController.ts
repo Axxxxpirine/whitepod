@@ -16,8 +16,8 @@ interface PendingFrom {
   readonly from: PortEndpoint;
 }
 
-const BELT_PREVIEW_TINT = PIXI.ok;
-const BELT_PREVIEW_INVALID_TINT = PIXI.error;
+const BELT_PREVIEW_TINT = PIXI.phosphor;
+const BELT_PREVIEW_INVALID_TINT = PIXI.red;
 
 export class BeltToolController {
   private readonly engine: GameEngine;

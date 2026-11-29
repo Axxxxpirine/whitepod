@@ -2,7 +2,7 @@ import { Sprite, Texture, TilingSprite, type Application, type Container } from 
 import { createWorldLayer } from './worldLayer';
 import type { GameEngine } from '../engine/GameEngine';
 import { GRID_HEIGHT, GRID_WIDTH, TILE_SIZE } from '../constants';
-import { PIXI } from '@/design/tokens';
+import { PIXI, PIXI_WORLD } from '@/design/tokens';
 import { TileType } from '../types';
 import { regolithTexture } from './terrainMaterials';
 
@@ -14,11 +14,14 @@ function toPixel(color: number): number {
   return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
 }
 
+/** Placement grid: the console's line colour, faint at rest (see `render`). */
+const GRID_LINE_COLOR = PIXI.line;
+
 function createGridLines(): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = TILE_SIZE;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#' + PIXI.bg.toString(16).padStart(6, '0');
+  ctx.fillStyle = '#' + GRID_LINE_COLOR.toString(16).padStart(6, '0');
   ctx.fillRect(0, TILE_SIZE - 1, TILE_SIZE, 1);
   ctx.fillRect(TILE_SIZE - 1, 0, 1, TILE_SIZE);
   const texture = Texture.from(canvas);
@@ -100,7 +103,7 @@ export class GridRenderer {
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         const index = ty * GRID_WIDTH + tx;
-        const tint = grid.tileType[index] === TileType.Water ? 0x123044 : PIXI.gridTile;
+        const tint = grid.tileType[index] === TileType.Water ? PIXI_WORLD.water : PIXI.gridTile;
         this.pixels[index] = toPixel(tint);
       }
     }

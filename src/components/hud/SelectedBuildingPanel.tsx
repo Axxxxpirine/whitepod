@@ -1,11 +1,25 @@
 import { memo, useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
-import { beltTierOf, getBuildingType, isProcessorTypeId, isStorageTypeId } from '@/game/data/buildingCatalog';
+import {
+  BATTERY_BASIC_BUILDING_TYPE_ID,
+  MERGER_BASIC_BUILDING_TYPE_ID,
+  SOLAR_PANEL_BUILDING_TYPE_ID,
+  SPLITTER_BASIC_BUILDING_TYPE_ID,
+  beltTierOf,
+  getBuildingType,
+  isExtractorTypeId,
+  isFuelCellTypeId,
+  isProcessorTypeId,
+  isStorageTypeId,
+} from '@/game/data/buildingCatalog';
 import { deleteSelectedBuilding } from '@/game/input/deleteSelection';
 import { beltToolLabel } from '@/game/ui/buildingPresentation';
+import { getBuildingIcon } from '@/game/ui/toolbarIcons';
+import type { BuildingTypeId } from '@/game/types';
+import { TILE_SIZE } from '@/game/constants';
 import { useGameStore } from '@/store/useGameStore';
 import { BuildingStatsPanel } from '../BuildingStatsPanel';
-import { Panel, PanelHeading, Icon } from '../ui';
+import { Icon } from '../ui';
+import { InspectorPanel } from './InspectorPanel';
 
 function SelectedBuildingPanelView() {
   const engine = useGameStore((s) => s.engine);
@@ -29,12 +43,6 @@ function SelectedBuildingPanelView() {
   // A belt is one thing to the player, whatever the shape of the piece clicked.
   const beltTier = beltTierOf(building.typeId);
   const title = beltTier ? beltToolLabel(beltTier) : type.name;
-  const panelWidthClass = isProcessorTypeId(building.typeId)
-    ? 'w-[280px]'
-    : isStorageTypeId(building.typeId)
-      ? 'w-[240px]'
-      : 'w-[200px]';
-
   const { x: anchorX, y: anchorY } = selectedBuildingAnchor;
   const onScreen =
     anchorX >= 0 &&
@@ -43,30 +51,46 @@ function SelectedBuildingPanelView() {
     anchorY <= engine.viewport.screenHeight;
   if (!onScreen) return null;
 
+  const icon = getBuildingIcon(building.typeId);
+
   return (
-    <div
-      className="pointer-events-auto absolute"
-      style={{ left: anchorX, top: anchorY + 12, transform: 'translateX(-50%)' }}
+    <InspectorPanel
+      anchor={selectedBuildingAnchor}
+      buildingTopY={selectedBuildingAnchor.y - type.footprint.h * TILE_SIZE * engine.viewport.zoom}
+      viewportHeight={engine.viewport.screenHeight}
+      art={
+        icon.kind === 'sprite' ? (
+          <img src={icon.src} alt="" className="size-10 object-contain" draggable={false} />
+        ) : (
+          <Icon icon={icon.Icon} size={28} strokeWidth={1.5} className="text-ink" />
+        )
+      }
+      kicker={buildingKicker(building.typeId)}
+      title={title}
+      onDelete={type.permanent ? undefined : () => deleteSelectedBuilding(useGameStore)}
+      deleteLabel={beltTier ? 'Supprimer le convoyeur' : 'Supprimer le bâtiment'}
+      deleteHint={beltTier ? 'Supprimer tout le convoyeur (Suppr)' : 'Supprimer le bâtiment (Suppr)'}
     >
-      <Panel className={`flex ${panelWidthClass} flex-col gap-1 px-3 py-2 text-ink`}>
-        <div className="flex items-center gap-2">
-          <PanelHeading className="whitespace-nowrap">{title}</PanelHeading>
-          {!type.permanent && (
-            <button
-              type="button"
-              onClick={() => deleteSelectedBuilding(useGameStore)}
-              className="ml-auto cursor-pointer rounded-sm border border-transparent p-1 text-error transition-colors hover:border-error hover:bg-error/10"
-              aria-label={beltTier ? 'Supprimer le convoyeur' : 'Supprimer le bâtiment'}
-              title={beltTier ? 'Supprimer tout le convoyeur (Suppr)' : 'Supprimer le bâtiment (Suppr)'}
-            >
-              <Icon icon={Trash2} size={16} />
-            </button>
-          )}
-        </div>
-        <BuildingStatsPanel building={building} engine={engine} worldTick={worldTick} energyVersion={energyVersion} />
-      </Panel>
-    </div>
+      <BuildingStatsPanel building={building} engine={engine} worldTick={worldTick} energyVersion={energyVersion} />
+    </InspectorPanel>
   );
+}
+
+/** The family of a building, above its name. */
+function buildingKicker(typeId: BuildingTypeId): string {
+  if (beltTierOf(typeId)) return 'Transport';
+  if (isProcessorTypeId(typeId)) return 'Transformation';
+  if (isStorageTypeId(typeId)) return 'Stockage';
+  if (isExtractorTypeId(typeId)) return 'Extraction';
+  if (typeId === MERGER_BASIC_BUILDING_TYPE_ID || typeId === SPLITTER_BASIC_BUILDING_TYPE_ID) return 'Jonction';
+  if (
+    typeId === SOLAR_PANEL_BUILDING_TYPE_ID ||
+    typeId === BATTERY_BASIC_BUILDING_TYPE_ID ||
+    isFuelCellTypeId(typeId)
+  ) {
+    return 'Alimentation';
+  }
+  return 'Bâtiment';
 }
 
 /** Renders from its own subscriptions: the HUD around it re-renders several times a second. */

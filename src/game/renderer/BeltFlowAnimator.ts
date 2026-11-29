@@ -1,4 +1,4 @@
-import { Container, Sprite, type Application } from 'pixi.js';
+import { Container, Sprite, Texture, type Application } from 'pixi.js';
 import { createWorldLayer } from './worldLayer';
 import { TILE_SIZE } from '../constants';
 import { getBuildingType, isBeltTypeId } from '../data/buildingCatalog';
@@ -7,9 +7,10 @@ import type { GameEngine } from '../engine/GameEngine';
 import { resolveBeltFlow } from '../flow/resolveBeltFlow';
 import { Direction, PortKind, type Building, type BuildingId, type ResourceType as ResourceTypeT } from '../types';
 import { getResourceTexture } from './TileSprite';
-import { BELT_INSET } from './BeltRenderer';
-
-const ITEM_SIZE = Math.round(TILE_SIZE * 0.36);
+import { applyWorldShadow } from './world/shadow';
+import { BELT_ITEM_SIZE, type WorldTextures } from './world/worldTextures';
+/** Items enter and leave a belt this far inside its tile edges. */
+const BELT_INSET = 0;
 const SPEED_TILES_PER_MS = 1 / 1000;
 const MAX_VISUAL_SPRITES_PER_COMPONENT = 24;
 const KEY_SPACE_PER_COMPONENT = 64;
@@ -38,6 +39,8 @@ interface FlowComponent {
   /** The belt whose upstream flow the whole component shows. */
   readonly sinkId: BuildingId;
   readonly orderedBeltIds: readonly BuildingId[];
+  /** Every belt of the component, merged branches included (`orderedBeltIds` is one path). */
+  readonly beltIds: readonly BuildingId[];
   readonly orderedPathPoints: readonly Point[];
   readonly cumulativeLengths: readonly number[];
   readonly pathLength: number;
@@ -50,23 +53,47 @@ interface FlowComponent {
   textureIndex: number;
 }
 
+export interface BeltFlowAnimatorOptions {
+  /** Supplies each item's soft silhouette (`itemShadow`). */
+  readonly textures: WorldTextures;
+}
+
+/**
+ * Items travelling along the belts: pooled sprites for the items in view,
+ * each over its soft shadow (a silhouette baked once per resource, in a layer
+ * under the items that the shared light shifts and fades). An item's shadow is
+ * acquired, moved and released with it.
+ */
 export class BeltFlowAnimator {
   private readonly particleContainer: Container;
+  private readonly shadowLayer: Container;
+  private readonly itemLayer: Container;
   private readonly engine: GameEngine;
+  private readonly textures: WorldTextures;
   private readonly spritePool: Sprite[] = [];
+  private readonly shadowPool: Sprite[] = [];
   // key = componentId * KEY_SPACE_PER_COMPONENT + slot
   private readonly activeSprites: Map<number, Sprite> = new Map();
+  /** The shadow of each item in `activeSprites`, by the same key. */
+  private readonly activeShadows: Map<number, Sprite> = new Map();
   private readonly wantedSpriteKeys: Set<number> = new Set();
   private flowComponents: Map<BuildingId, FlowComponent> = new Map();
+  /** Belts of the components that carry items; a new set only when that changes. */
+  private movingBeltIds: ReadonlySet<BuildingId> = new Set();
   private readonly positionScratch: Point = { x: 0, y: 0 };
   private worldDirty = true;
   /** Revisions of the buildings and connections the paths were built from. */
   private pathsKey = '';
   private readonly unsubscribeEngine: () => void;
 
-  constructor(app: Application, engine: GameEngine) {
+  constructor(app: Application, engine: GameEngine, options: BeltFlowAnimatorOptions) {
     this.engine = engine;
+    this.textures = options.textures;
     this.particleContainer = createWorldLayer();
+    this.shadowLayer = new Container();
+    applyWorldShadow(this.shadowLayer);
+    this.itemLayer = new Container();
+    this.particleContainer.addChild(this.shadowLayer, this.itemLayer);
     app.stage.addChild(this.particleContainer);
     this.unsubscribeEngine = engine.subscribe((kind) => {
       if (kind === 'world') this.worldDirty = true;
@@ -136,8 +163,14 @@ export class BeltFlowAnimator {
         let sprite = this.activeSprites.get(key);
         if (!sprite) {
           sprite = this.acquireSprite();
-          this.particleContainer.addChild(sprite);
+          this.itemLayer.addChild(sprite);
           this.activeSprites.set(key, sprite);
+        }
+        let shadow = this.activeShadows.get(key);
+        if (!shadow) {
+          shadow = this.acquireShadow();
+          this.shadowLayer.addChild(shadow);
+          this.activeShadows.set(key, shadow);
         }
 
         const resourceType = component.resourceTypes[(component.textureIndex + slot) % component.resourceTypes.length];
@@ -145,10 +178,17 @@ export class BeltFlowAnimator {
         if (texture && sprite.texture !== texture) {
           sprite.texture = texture;
         }
+        const silhouette = this.textures.itemShadow.get(resourceType);
+        if (silhouette && shadow.texture !== silhouette) {
+          shadow.texture = silhouette;
+        }
 
-        sprite.x = this.positionScratch.x - ITEM_SIZE / 2;
-        sprite.y = this.positionScratch.y - ITEM_SIZE / 2;
+        sprite.x = this.positionScratch.x - BELT_ITEM_SIZE / 2;
+        sprite.y = this.positionScratch.y - BELT_ITEM_SIZE / 2;
         sprite.visible = true;
+        shadow.x = this.positionScratch.x;
+        shadow.y = this.positionScratch.y;
+        shadow.visible = silhouette !== undefined;
       }
     }
 
@@ -158,12 +198,28 @@ export class BeltFlowAnimator {
     }
   }
 
+  /**
+   * Belts that carry items, so their rollers turn. Recomputed when the flows
+   * are (on world changes, never per frame); the same set is returned until
+   * its content changes, so callers can compare it by identity.
+   */
+  getMovingBeltIds(): ReadonlySet<BuildingId> {
+    if (this.worldDirty) {
+      this.refreshFlowComponents();
+      this.worldDirty = false;
+    }
+    return this.movingBeltIds;
+  }
+
   destroy(): void {
     this.unsubscribeEngine();
     this.particleContainer.destroy({ children: true });
     this.spritePool.length = 0;
+    this.shadowPool.length = 0;
     this.activeSprites.clear();
+    this.activeShadows.clear();
     this.flowComponents.clear();
+    this.movingBeltIds = new Set();
   }
 
   /**
@@ -183,6 +239,26 @@ export class BeltFlowAnimator {
       component.totalRatePerMinute = entries.reduce((sum, entry) => sum + entry.ratePerMinute, 0);
       component.visualCount = this.computeVisualCount(component.pathLength, component.totalRatePerMinute);
     }
+    this.refreshMovingBeltIds();
+  }
+
+  private refreshMovingBeltIds(): void {
+    const moving = new Set<BuildingId>();
+    for (const component of this.flowComponents.values()) {
+      if (component.resourceTypes.length === 0 || component.visualCount <= 0) continue;
+      for (const id of component.beltIds) moving.add(id);
+    }
+    const previous = this.movingBeltIds;
+    if (moving.size === previous.size) {
+      let same = true;
+      for (const id of moving) {
+        if (previous.has(id)) continue;
+        same = false;
+        break;
+      }
+      if (same) return;
+    }
+    this.movingBeltIds = moving;
   }
 
   private rebuildFlowComponents(): void {
@@ -322,6 +398,7 @@ export class BeltFlowAnimator {
         componentId,
         sinkId,
         orderedBeltIds,
+        beltIds: componentBelts,
         orderedPathPoints,
         cumulativeLengths,
         pathLength,
@@ -424,16 +501,30 @@ export class BeltFlowAnimator {
 
   private acquireSprite(): Sprite {
     const sprite = this.spritePool.pop() ?? new Sprite();
-    sprite.width = ITEM_SIZE;
-    sprite.height = ITEM_SIZE;
+    sprite.width = BELT_ITEM_SIZE;
+    sprite.height = BELT_ITEM_SIZE;
     sprite.visible = true;
     return sprite;
   }
 
+  private acquireShadow(): Sprite {
+    const shadow = this.shadowPool.pop() ?? new Sprite(Texture.EMPTY);
+    shadow.anchor.set(0.5);
+    shadow.visible = true;
+    return shadow;
+  }
+
+  /** Releases an item and its shadow together. */
   private releaseSprite(key: number, sprite: Sprite): void {
-    this.particleContainer.removeChild(sprite);
+    this.itemLayer.removeChild(sprite);
     sprite.visible = false;
     this.spritePool.push(sprite);
     this.activeSprites.delete(key);
+    const shadow = this.activeShadows.get(key);
+    if (!shadow) return;
+    this.shadowLayer.removeChild(shadow);
+    shadow.visible = false;
+    this.shadowPool.push(shadow);
+    this.activeShadows.delete(key);
   }
 }

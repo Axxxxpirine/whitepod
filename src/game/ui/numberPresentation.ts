@@ -41,3 +41,14 @@ export function formatDuration(seconds: number): string {
   if (hours === 0) return `${minutes} min`;
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
 }
+
+/** The simulation clock as the HUD reads it ("10:42"), from the 0..1 day-night cycle. */
+export function formatClockTime(simulationTime: number): string {
+  const wrapped = ((simulationTime % 1) + 1) % 1;
+  const totalMinutes = Math.floor(wrapped * CLOCK_HOURS_PER_CYCLE * 60);
+  const hours = Math.floor(totalMinutes / 60)
+    .toString()
+    .padStart(2, '0');
+  const minutes = (totalMinutes % 60).toString().padStart(2, '0');
+  return `${hours}:${minutes}`;
+}

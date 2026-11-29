@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Whitepod · 3 directions sombres</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&family=Archivo:wdth,wght@62..125,500..900&family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400..800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #08090b; }
+  :root { --t: 40px; }
+  body { font-family: var(--f-body); font-size: 18px; color: var(--tx); }
+
+  /* =================== Thème A : Console de mission =================== */
+  body.A {
+    --f-title: "Share Tech Mono", monospace; --f-body: "IBM Plex Sans Condensed", sans-serif; --f-num: "Share Tech Mono", monospace;
+    --tx: #E9E4D4; --tx2: #9C9786; --tx3: #6A665B;
+    --pn: #1E1D1A; --pn2: #121210; --pn3: #2A2925; --line: #3B3934;
+    --ac: #8DFFB0; --ac-ink: #8DFFB0; --ac-soft: rgba(141,255,176,.12);
+    --warn: #FFB547; --warn-soft: rgba(255,181,71,.14); --bad: #FF5D4D;
+    --r: 2px; --title-tt: uppercase; --title-ls: .06em; --kick-ls: .14em;
+    --map-tint: rgba(10,10,8,.38);
+  }
+  body.A .pn { background: var(--pn); box-shadow: 0 0 0 1px #000, inset 0 1px 0 #3a3833, inset 0 0 0 1px #2f2d29, 0 8px 22px rgba(0,0,0,.5);
+               background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px); }
+  body.A .screen { background: #0B0F0C; box-shadow: inset 0 0 0 1px #000, inset 0 0 18px rgba(141,255,176,.08); border-radius: 2px; color: var(--ac); text-shadow: 0 0 6px rgba(141,255,176,.45); }
+  body.A .num { font-family: var(--f-num); }
+  body.A .kick { color: var(--tx2); }
+  body.A .kick::before { content: "■ "; color: var(--ac); font-size: .8em; }
+  body.A .slot { background: #2A2925; box-shadow: inset 0 -3px 0 #151412, inset 0 0 0 1px #3d3b35; }
+  body.A .slot.on { background: #0B0F0C; box-shadow: inset 0 0 0 2px var(--ac), 0 0 12px rgba(141,255,176,.3); }
+  body.A .btn.primary { background: var(--ac); color: #0B0F0C; box-shadow: inset 0 -3px 0 #4cbf73; }
+  body.A .btn.ghost, body.A .btn.icon { background: #2E2D28; color: var(--tx); box-shadow: inset 0 -3px 0 #151412, inset 0 0 0 1px #45433c; }
+  body.A .belt { background: #1a1a17; box-shadow: inset 0 3px 0 #4a473f, inset 0 -3px 0 #4a473f, 0 2px 4px rgba(0,0,0,.6); }
+  body.A .belt::before { --chev: rgba(141,255,176,.35); }
+  body.A .insp, body.A .tip { border-top: 3px solid var(--ac); }
+  body.A .scan { position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.08) 0 1px, transparent 1px 3px); z-index: 50; }
+
+  /* =================== Thème B : Signalétique orbitale =================== */
+  body.B {
+    --f-title: "Archivo", sans-serif; --f-body: "Inter", sans-serif; --f-num: "Inter", sans-serif;
+    --tx: #F4F4F2; --tx2: #A3A6AD; --tx3: #6C7079;
+    --pn: #0E0F12; --pn2: #050506; --pn3: #1B1D22; --line: #262930;
+    --ac: #FFD23F; --ac-ink: #FFD23F; --ac-soft: rgba(255,210,63,.14);
+    --warn: #FF8A3D; --warn-soft: rgba(255,138,61,.16); --bad: #FF4D5E;
+    --c-ext: #FFD23F; --c-log: #F4F4F2; --c-nrj: #3CD3FF; --c-trf: #FF5FA2; --c-exp: #A08CFF;
+    --r: 6px; --title-tt: none; --title-ls: -.01em; --kick-ls: .1em;
+    --map-tint: rgba(5,6,8,.45);
+  }
+  body.B .pn { background: var(--pn); box-shadow: 0 0 0 1px #2a2d34, 0 10px 30px rgba(0,0,0,.55); }
+  body.B .ttl { font-weight: 850; font-stretch: 112%; }
+  body.B .kick { font-family: "Archivo"; font-weight: 700; font-stretch: 100%; color: var(--tx2); }
+  body.B .num { font-variant-numeric: tabular-nums; font-weight: 700; }
+  body.B .screen { background: transparent; color: var(--tx); }
+  body.B .slot { background: var(--pn3); box-shadow: inset 0 4px 0 var(--cat, #555); }
+  body.B .slot.on { background: #2A2C33; box-shadow: inset 0 4px 0 var(--cat), 0 0 0 2px var(--cat); }
+  body.B .slot.on .k { color: var(--cat); }
+  body.B .btn.primary { background: var(--ac); color: #111; }
+  body.B .btn.ghost, body.B .btn.icon { background: var(--pn3); color: var(--tx); }
+  body.B .belt { background: #0b0b0d; box-shadow: inset 0 0 0 2px #3a3d45, 0 2px 4px rgba(0,0,0,.6); border-radius: 4px; }
+  body.B .belt::before { --chev: rgba(244,244,242,.45); }
+  body.B .insp { box-shadow: 0 0 0 1px #2a2d34, inset 6px 0 0 var(--c-trf), 0 10px 30px rgba(0,0,0,.55); padding-left: 24px; }
+  body.B .goal { box-shadow: 0 0 0 1px #2a2d34, inset 0 6px 0 var(--ac), 0 10px 30px rgba(0,0,0,.55); padding-top: 20px; }
+  body.B .tagcat { display: inline-block; padding: 1px 8px; border-radius: 4px; font: 700 13px "Archivo"; letter-spacing: .08em; text-transform: uppercase; background: var(--c-trf); color: #111; }
+  body.B .chip.ok { background: rgba(92,230,150,.15); color: #6BF0A6; }
+
+  /* =================== Thème C : Habitat =================== */
+  body.C {
+    --f-title: "Outfit", sans-serif; --f-body: "Nunito Sans", sans-serif; --f-num: "Outfit", sans-serif;
+    --tx: #F3EEE8; --tx2: #A9A3B5; --tx3: #77718A;
+    --pn: #1D1A27; --pn2: #14121C; --pn3: #2A2638; --line: #352F47;
+    --ac: #FF9E7A; --ac-ink: #FFB49A; --ac-soft: rgba(255,158,122,.15);
+    --mint: #7FE3C4; --warn: #FFC75A; --warn-soft: rgba(255,199,90,.16); --bad: #FF6F7D;
+    --r: 14px; --title-tt: none; --title-ls: 0; --kick-ls: .04em;
+    --map-tint: rgba(16,12,26,.42);
+  }
+  body.C .pn { background: linear-gradient(180deg, #221E2E, #1A1724); box-shadow: 0 0 0 1px #3a3350, 0 12px 30px rgba(5,3,12,.55); }
+  body.C .ttl { font-weight: 700; }
+  body.C .kick { text-transform: none; font-family: "Nunito Sans"; font-weight: 700; color: var(--tx2); font-size: 15px; }
+  body.C .num { font-family: "Outfit"; font-weight: 600; font-variant-numeric: tabular-nums; }
+  body.C .screen { background: transparent; color: var(--tx); }
+  body.C .slot { background: var(--pn3); border-radius: 12px; }
+  body.C .slot.on { background: #3A3150; box-shadow: 0 0 0 3px var(--ac); }
+  body.C .slot.on .k { color: var(--ac); }
+  body.C .btn { border-radius: 999px; text-transform: none; letter-spacing: 0; font-family: "Outfit"; font-weight: 600; }
+  body.C .btn.primary { background: var(--ac); color: #2A1710; }
+  body.C .btn.ghost { background: var(--pn3); color: var(--tx); }
+  body.C .btn.icon { background: var(--pn3); color: var(--tx); border-radius: 12px; }
+  body.C .belt { background: #2c2838; box-shadow: inset 0 0 0 3px #4a4360, 0 2px 4px rgba(0,0,0,.5); border-radius: 10px; }
+  body.C .belt::before { --chev: rgba(127,227,196,.5); }
+  body.C .chip { border-radius: 999px; }
+  body.C .chip.ok { background: rgba(127,227,196,.16); color: var(--mint); }
+  body.C .stat, body.C .recipe, body.C .key { border-radius: 10px; }
+  body.C .bar, body.C .bar i { border-radius: 999px; }
+  body.C svg.links line { stroke: var(--mint); stroke-dasharray: 1 9; stroke-linecap: round; stroke-width: 4; }
+  body.C svg.links circle { fill: var(--mint); }
+  body.C .sel { inset: -10px; border-radius: 16px; background: none; box-shadow: 0 0 0 3px var(--ac), 0 0 24px rgba(255,158,122,.35); }
+
+  /* =================== Commun =================== */
+  .map { position: fixed; inset: 0; background: #2a2a2d url(../../../../public/sprites/terrain/regolith.webp) center/480px; }
+  .map::before { content: ""; position: absolute; inset: 0; background: var(--map-tint); }
+  .fog { position: fixed; inset: 0; pointer-events: none;
+         background: radial-gradient(ellipse 62% 70% at 47% 50%, transparent 55%, rgba(6,7,9,.8) 80%, rgba(6,7,9,.97) 100%); }
+  .world { position: absolute; left: 47%; top: calc(50% - 1.2 * var(--t)); width: 0; height: 0; }
+  .e { position: absolute; left: calc(var(--x) * var(--t)); top: calc(var(--y) * var(--t)); width: calc(var(--w, 1) * var(--t)); height: calc(var(--h, 1) * var(--t)); }
+  .e > img.s { width: 100%; height: 100%; display: block; filter: drop-shadow(3px 5px 4px rgba(0,0,0,.55)); }
+  .deco img { width: 100%; height: 100%; } .deco { opacity: .8; } .deco.dep { opacity: .45; }
+
+  .belt { position: absolute; left: calc(var(--x) * var(--t)); top: calc(var(--y) * var(--t) + 7px); width: calc(var(--len) * var(--t)); height: calc(var(--t) - 14px); overflow: hidden; }
+  .belt::before { content: ""; position: absolute; inset: 8px 0; background: repeating-linear-gradient(90deg, transparent 0 14px, var(--chev) 14px 17px, transparent 17px 20px); animation: chev 1s linear infinite; }
+  @keyframes chev { from { background-position: 0 0; } to { background-position: 20px 0; } }
+  .belt .it { position: absolute; top: 3px; left: -24px; width: 20px; height: 20px; animation: run var(--d, 4s) linear infinite; }
+  @keyframes run { from { transform: translateX(0); } to { transform: translateX(calc(var(--len) * var(--t) + 24px)); } }
+  .belt.ghost { background: var(--ac-soft) !important; box-shadow: inset 0 0 0 2px var(--ac) !important; }
+  .belt.ghost::before { animation: none; --chev: var(--ac); opacity: .5; }
+  .ghost-cost { position: absolute; left: calc(var(--x) * var(--t)); top: calc(var(--y) * var(--t) - 36px); background: var(--pn); color: var(--tx); border-radius: var(--r); box-shadow: 0 0 0 1px var(--line); padding: 3px 10px; font-size: 15px; font-weight: 600; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+  .ghost-cost img { width: 18px; }
+  .port { position: absolute; width: 10px; height: 18px; border-radius: 3px; box-shadow: 0 0 0 2px #000; }
+  .port.in { background: var(--ac); } .port.out { background: var(--tx); }
+
+  svg.links { position: absolute; left: calc(-20 * var(--t)); top: calc(-10 * var(--t)); width: calc(40 * var(--t)); height: calc(20 * var(--t)); overflow: visible; pointer-events: none; }
+  svg.links line { stroke: var(--lk, var(--ac)); stroke-width: 2; stroke-dasharray: 6 8; opacity: .85; animation: flow 1.2s linear infinite; }
+  body.B svg.links line { --lk: var(--c-nrj); stroke-dasharray: 2 10; stroke-width: 3; stroke-linecap: round; }
+  body.B svg.links circle { fill: var(--c-nrj); }
+  @keyframes flow { to { stroke-dashoffset: -14; } }
+  svg.links circle { fill: var(--ac); }
+
+  .badge { position: absolute; left: 50%; top: -12px; transform: translate(-50%, -100%); white-space: nowrap; background: var(--pn); color: var(--warn); box-shadow: 0 0 0 1.5px var(--warn), 0 4px 10px rgba(0,0,0,.5); border-radius: var(--r); padding: 3px 10px 3px 7px; font-size: 15px; font-weight: 700; display: flex; gap: 5px; align-items: center; }
+  .badge svg { width: 16px; height: 16px; }
+  .dot { position: absolute; right: -4px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--ac); box-shadow: 0 0 0 2px #000, 0 0 8px var(--ac); animation: pulse 2.4s ease-in-out infinite; }
+  body.B .dot { background: #6BF0A6; box-shadow: 0 0 0 2px #000; }
+  body.C .dot { background: var(--mint); box-shadow: 0 0 0 2px #000, 0 0 8px var(--mint); }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .sel { position: absolute; inset: -8px; pointer-events: none; --sc: var(--ac);
+    background: linear-gradient(var(--sc),var(--sc)) top left/18px 3px no-repeat, linear-gradient(var(--sc),var(--sc)) top left/3px 18px no-repeat,
+                linear-gradient(var(--sc),var(--sc)) top right/18px 3px no-repeat, linear-gradient(var(--sc),var(--sc)) top right/3px 18px no-repeat,
+                linear-gradient(var(--sc),var(--sc)) bottom left/18px 3px no-repeat, linear-gradient(var(--sc),var(--sc)) bottom left/3px 18px no-repeat,
+                linear-gradient(var(--sc),var(--sc)) bottom right/18px 3px no-repeat, linear-gradient(var(--sc),var(--sc)) bottom right/3px 18px no-repeat; }
+  body.B .sel { --sc: var(--c-trf); }
+
+  .pn { position: fixed; border-radius: var(--r); color: var(--tx); }
+  .kick { font: 600 14px var(--f-body); letter-spacing: var(--kick-ls); text-transform: uppercase; }
+  .ttl { font-family: var(--f-title); font-size: 26px; text-transform: var(--title-tt); letter-spacing: var(--title-ls); line-height: 1.1; }
+  .mut { color: var(--tx2); }
+  .rule { height: 1px; background: var(--line); margin: 12px 0; }
+  .ico { width: 20px; height: 20px; flex: none; }
+  .btn { font: 700 15px var(--f-body); letter-spacing: .06em; text-transform: uppercase; border: 0; border-radius: var(--r); cursor: pointer; padding: 9px 14px; }
+  .btn.icon { padding: 9px; display: grid; place-items: center; }
+  .btn.icon svg { width: 22px; height: 22px; }
+  .screen { padding: 2px 8px; }
+
+  .hudstat { left: 16px; top: 16px; width: 380px; padding: 14px 16px; }
+  .resgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 8px; }
+  .res { display: flex; align-items: center; gap: 8px; }
+  .res img { width: 30px; height: 30px; object-fit: contain; }
+  .res .num { font-size: 21px; }
+  .res .rate { font-size: 15px; font-weight: 600; color: var(--ac-ink); }
+  body.B .res .rate { color: #6BF0A6; } body.C .res .rate { color: var(--mint); }
+  .energy-head { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; }
+  .energy-head .big { font-size: 28px; color: var(--ac-ink); }
+  body.B .energy-head .big { color: var(--c-nrj); } body.C .energy-head .big { color: var(--mint); }
+  .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .stat { background: var(--pn2); border-radius: var(--r); padding: 6px 9px; }
+  body.A .stat { background: #0B0F0C; }
+  body.A .stat .num { color: var(--ac); text-shadow: 0 0 6px rgba(141,255,176,.4); }
+  .stat .kick { font-size: 12px; } .stat .num { font-size: 18px; }
+  .stat .kick::before { content: none !important; }
+  .clock { display: flex; align-items: center; gap: 8px; }
+  .clock .num { font-size: 21px; }
+  .clock .night { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: var(--r); padding: 2px 10px; }
+
+  .minimap { right: 16px; top: 16px; width: 248px; height: 248px; padding: 8px; }
+  .minimap .in { position: relative; width: 100%; height: 100%; background: radial-gradient(circle at 50% 50%, #34343a 0 26%, #0c0d10 27%); border-radius: calc(var(--r) - 2px); overflow: hidden; }
+  .minimap .in i { position: absolute; width: 5px; height: 5px; background: var(--tx); }
+  .minimap .vp { position: absolute; left: 36%; top: 40%; width: 30%; height: 20%; box-shadow: inset 0 0 0 2px var(--ac); border-radius: 2px; }
+  .goal { right: 16px; top: 280px; width: 364px; padding: 14px 16px; }
+  .goal .row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .goal .row img { width: 32px; }
+  .goal .row .num { margin-left: auto; font-size: 21px; }
+  .bar { height: 10px; background: var(--pn3); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--ac); border-radius: 2px; }
+  body.A .bar { background: #0B0F0C; box-shadow: inset 0 0 0 1px #000; }
+  body.A .bar i { background: repeating-linear-gradient(90deg, var(--ac) 0 8px, transparent 8px 10px); box-shadow: 0 0 8px rgba(141,255,176,.5); }
+  .unlock { display: flex; align-items: center; gap: 10px; }
+  .unlock img { width: 40px; background: var(--pn2); border-radius: var(--r); padding: 3px; }
+
+  .insp { position: absolute; width: 344px; transform: translateX(-50%); padding: 14px 16px; background: var(--pn); color: var(--tx); border-radius: var(--r); box-shadow: 0 0 0 1px var(--line), 0 10px 26px rgba(0,0,0,.55); }
+  body.A .insp { background: #1E1D1A; }
+  body.C .insp { background: linear-gradient(180deg, #221E2E, #1A1724); box-shadow: 0 0 0 1px #3a3350, 0 12px 30px rgba(5,3,12,.55); }
+  .insp .head { display: flex; align-items: center; gap: 12px; }
+  .insp .head img { width: 50px; height: 50px; background: var(--pn2); border-radius: var(--r); padding: 3px; }
+  .insp .head .btn { margin-left: auto; color: var(--bad); }
+  .recipe { display: flex; align-items: center; gap: 8px; margin-top: 12px; background: var(--pn2); padding: 8px 10px; border-radius: var(--r); font-weight: 600; }
+  .recipe img { width: 26px; } .recipe .arrow { color: var(--tx3); }
+  .line { display: flex; justify-content: space-between; margin-top: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px; border-radius: var(--r); font-size: 15px; font-weight: 700; }
+  .chip.ok { background: var(--ac-soft); color: var(--ac-ink); }
+  .chip.ok::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  .build { left: 50%; bottom: 16px; transform: translateX(-50%); padding: 10px 12px 12px; }
+  .build > .kick { text-align: center; margin-bottom: 8px; }
+  .slots { display: flex; gap: 6px; }
+  .slot { position: relative; width: 70px; height: 70px; border-radius: var(--r); display: grid; place-items: center; cursor: pointer; }
+  .slot img.s { width: 50px; height: 50px; object-fit: contain; margin-top: -8px; }
+  .slot .k { position: absolute; top: 4px; left: 7px; font: 700 14px var(--f-num); color: var(--tx3); }
+  .slot .c { position: absolute; bottom: 3px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 3px; font-size: 14px; font-weight: 700; color: var(--tx2); }
+  .slot .c img { width: 15px; }
+  .slot.on .k { color: var(--ac); } .slot.on .c { color: var(--tx); }
+  .slot.locked img.s { filter: grayscale(1) brightness(.6) opacity(.4); }
+  .slot.locked .lock { position: absolute; width: 20px; height: 20px; color: var(--tx2); bottom: 6px; }
+  .slot .glyph { width: 40px; height: 40px; margin-top: -8px; color: var(--tx); }
+  .tip { left: 50%; bottom: 140px; transform: translateX(calc(-50% - 114px)); width: 336px; padding: 12px 14px; }
+  .tip .ttl { font-size: 23px; }
+  .tip p { margin: 6px 0 0; font-size: 16px; line-height: 1.45; }
+  .key { display: inline-block; min-width: 24px; text-align: center; padding: 1px 7px; border-radius: 4px; background: var(--pn3); box-shadow: inset 0 -2px 0 var(--pn2), 0 0 0 1px var(--line); font: 700 14px var(--f-body); color: var(--tx); }
+
+  .tool { left: 16px; bottom: 132px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; box-shadow: 0 0 0 2px var(--ac), 0 8px 20px rgba(0,0,0,.45) !important; }
+  .tool .kick { color: var(--ac); } .tool .kick::before { content: none !important; }
+  .tool b { font: 700 19px var(--f-title); text-transform: var(--title-tt); }
+  .tool .esc { margin-left: 6px; font-size: 14px; color: var(--tx2); }
+  .help { left: 16px; bottom: 16px; width: 300px; padding: 10px 12px; font-size: 15px; display: grid; gap: 6px; }
+  .help div { display: flex; align-items: center; gap: 8px; }
+  .coords { left: 330px; bottom: 16px; padding: 6px 10px; font: 600 15px var(--f-num); color: var(--tx2); }
+
+  .dev { right: 16px; bottom: 82px; width: 300px; padding: 10px 12px; outline: 2px dashed var(--tx3); outline-offset: -6px; }
+  .dev .top { display: flex; align-items: center; gap: 8px; }
+  .dev .tag { font: 700 12px var(--f-body); letter-spacing: .14em; background: var(--tx3); color: #000; padding: 1px 6px; border-radius: 3px; }
+  .dev .row { display: flex; gap: 8px; margin-top: 8px; align-items: center; font-size: 15px; }
+  .dev select, .dev input { font: 600 15px var(--f-body); background: var(--pn2); border: 0; border-radius: var(--r); padding: 6px 8px; color: var(--tx); }
+  .settings { right: 16px; bottom: 16px; padding: 6px; display: flex; gap: 6px; }
+
+  /* Sélecteur de piste (hors maquette) */
+  .switch { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 100; display: flex; gap: 4px; padding: 4px; background: rgba(0,0,0,.82); border-radius: 8px; box-shadow: 0 0 0 1px #333; font: 600 14px system-ui, sans-serif; }
+  .switch button { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 5px; color: #bbb; }
+  .switch button.on { background: #fff; color: #000; }
+  .pitch { position: fixed; left: 50%; top: 62px; transform: translateX(-50%); z-index: 100; max-width: 640px; text-align: center; background: rgba(0,0,0,.82); color: #ddd; font: 14px/1.45 system-ui, sans-serif; padding: 8px 14px; border-radius: 8px; box-shadow: 0 0 0 1px #333; }
+</style>
+</head>
+<body class="A">
+
+<div class="switch">
+  <button data-t="A" class="on">A · Console de mission</button>
+  <button data-t="B">B · Signalétique orbitale</button>
+  <button data-t="C">C · Habitat</button>
+</div>
+<div class="pitch" id="pitch"></div>
+
+<div class="map">
+  <div class="world">
+    <div class="e deco" style="--x:-15;--y:-7;--w:5;--h:4"><img src="../../../../public/sprites/rts/terrain/top-down/crater.png"></div>
+    <div class="e deco" style="--x:9;--y:3;--w:4;--h:3"><img src="../../../../public/sprites/rts/terrain/top-down/crater.png"></div>
+    <div class="e deco dep" style="--x:-10;--y:-4;--w:4;--h:7"><img src="../../../../public/sprites/rts/terrain/top-down/deposit_overlay.png"></div>
+    <div class="e deco dep" style="--x:14;--y:4;--w:3;--h:3"><img src="../../../../public/sprites/rts/terrain/top-down/deposit_overlay.png"></div>
+
+    <svg class="links" viewBox="-800 -400 1600 800">
+      <line x1="-100" y1="220" x2="-300" y2="-60" /><circle cx="-300" cy="-60" r="4"/>
+      <line x1="20" y1="220" x2="20" y2="-20" /><circle cx="20" cy="-20" r="4"/>
+      <line x1="100" y1="220" x2="260" y2="-60" /><circle cx="260" cy="-60" r="4"/>
+      <line x1="100" y1="220" x2="200" y2="240" />
+      <line x1="-100" y1="220" x2="100" y2="220" />
+    </svg>
+
+    <div class="belt" style="--x:-7;--y:-2;--len:4"><img class="it" src="../../../../public/sprites/rts/resources/top-down/regolith.png" style="--d:3.2s"><img class="it" src="../../../../public/sprites/rts/resources/top-down/regolith.png" style="--d:3.2s;animation-delay:-1.6s"></div>
+    <div class="belt" style="--x:-7;--y:1;--len:4"></div>
+    <div class="belt" style="--x:3;--y:-2;--len:2"><img class="it" src="../../../../public/sprites/rts/resources/top-down/regolith.png" style="--d:2s"><img class="it" src="../../../../public/sprites/rts/resources/top-down/regolith.png" style="--d:2s;animation-delay:-1s"></div>
+    <div class="belt" style="--x:8;--y:-2;--len:2"><img class="it" src="../../../../public/sprites/rts/resources/top-down/oxygen.png" style="--d:2.4s"></div>
+    <div class="belt ghost" style="--x:13;--y:-2;--len:3"></div>
+    <div class="ghost-cost" style="--x:13;--y:-2"><img src="../../../../public/sprites/rts/resources/top-down/regolith.png">3 · 3 cases</div>
+
+    <div class="e" style="--x:-2;--y:-3;--w:5;--h:5"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/hub_lander.png"></div>
+    <div class="e" style="--x:-8;--y:-2"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/extractor.png"><span class="dot"></span></div>
+    <div class="e" style="--x:-8;--y:1"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/extractor.png"><div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Sans énergie</div></div>
+    <div class="e" style="--x:5;--y:-3;--w:3;--h:3"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/converter.png"><span class="dot"></span><div class="sel"></div></div>
+    <div class="e" style="--x:10;--y:-3;--w:3;--h:3"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/storage_basic.png"></div>
+    <div class="e" style="--x:-3;--y:5"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/solar_panel.png"></div>
+    <div class="e" style="--x:-2;--y:5"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/solar_panel.png"></div>
+    <div class="e" style="--x:-1;--y:5"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/solar_panel.png"></div>
+    <div class="e" style="--x:0;--y:5"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/solar_panel.png"></div>
+    <div class="e" style="--x:1;--y:5"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/solar_panel.png"></div>
+    <div class="e" style="--x:2;--y:5"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/solar_panel.png"></div>
+    <div class="e" style="--x:4;--y:5;--w:2;--h:2"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/battery_basic.png"></div>
+    <div class="e" style="--x:-14;--y:3;--w:2;--h:2"><img class="s" src="../../../../public/sprites/rts/buildings/top-down/watchtower.png"></div>
+
+    <div class="port in" style="left:calc(5 * var(--t) - 5px); top:calc(-1.5 * var(--t) - 9px)"></div>
+    <div class="port out" style="left:calc(8 * var(--t) - 5px); top:calc(-1.5 * var(--t) - 9px)"></div>
+
+    <div class="insp" style="left:calc(6.5 * var(--t)); top:22px">
+      <div class="head">
+        <img src="../../../../public/sprites/rts/buildings/top-down/converter.png">
+        <div><div class="kick">Transformation <span class="tagcat" style="display:none"></span></div><div class="ttl">Convertisseur</div></div>
+        <button class="btn icon" title="Supprimer (Suppr)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
+      </div>
+      <div class="recipe"><img src="../../../../public/sprites/rts/resources/top-down/regolith.png">Régolithe<span class="arrow">→</span><img src="../../../../public/sprites/rts/resources/top-down/oxygen.png">Oxygène<span class="mut" style="margin-left:auto">2/min</span></div>
+      <div class="bar" style="margin-top:10px"><i style="width:62%"></i></div>
+      <div class="line"><span class="mut">Entrée</span><span class="num">4 / 10</span></div>
+      <div class="line"><span class="mut">Sortie</span><span class="num">1 / 10</span></div>
+      <div class="line"><span class="mut">Énergie</span><span class="num">8 kW</span></div>
+      <div style="margin-top:12px"><span class="chip ok">En marche</span></div>
+    </div>
+  </div>
+</div>
+<div class="fog"></div>
+
+<div class="pn hudstat">
+  <div class="kick">Ressources</div>
+  <div class="resgrid">
+    <div class="res"><img src="../../../../public/sprites/rts/resources/top-down/regolith.png"><span class="num">184</span><span class="rate">+24/min</span></div>
+    <div class="res"><img src="../../../../public/sprites/rts/resources/top-down/oxygen.png"><span class="num">9</span><span class="rate">+2/min</span></div>
+  </div>
+  <div class="rule"></div>
+  <div class="kick">Énergie</div>
+  <div class="energy-head"><span class="num big">+6 kW</span><span class="mut">surplus</span></div>
+  <div class="stats3">
+    <div class="stat"><div class="kick">Produite</div><div class="num">18 kW</div></div>
+    <div class="stat"><div class="kick">Utilisée</div><div class="num">12 kW</div></div>
+    <div class="stat"><div class="kick">Réserve</div><div class="num">62 %</div></div>
+  </div>
+  <div class="rule"></div>
+  <div class="clock">
+    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <span class="num">10:42</span><span class="mut">Jour</span><span class="night">Nuit dans 7 h</span>
+  </div>
+</div>
+
+<div class="pn minimap"><div class="in">
+  <i style="left:46%;top:47%;width:12px;height:12px"></i><i style="left:36%;top:47%"></i><i style="left:36%;top:51%"></i><i style="left:57%;top:47%;width:8px;height:8px"></i><i style="left:64%;top:47%;width:8px;height:8px"></i><i style="left:42%;top:58%;width:22px;height:4px"></i>
+  <div class="vp"></div>
+</div></div>
+
+<div class="pn goal">
+  <div class="kick" style="color:var(--ac-ink)">Chapitre 1 · Atterrissage</div>
+  <div class="ttl" style="margin-top:4px">Premières extractions</div>
+  <div class="mut" style="margin-top:6px;font-size:16px">Livrer au module d'atterrissage</div>
+  <div class="row"><img src="../../../../public/sprites/rts/resources/top-down/oxygen.png"><span style="font-weight:600">Oxygène</span><span class="num">9 / 20</span></div>
+  <div class="bar"><i style="width:45%"></i></div>
+  <div class="rule"></div>
+  <div class="unlock"><img src="../../../../public/sprites/rts/buildings/top-down/battery_basic.png"><div><div class="kick">Débloque</div><div style="font-weight:700">Batterie</div></div></div>
+</div>
+
+<div class="pn tool"><span class="kick">Outil</span><b>Convoyeur</b><span class="esc"><span class="key">Échap</span> annuler</span></div>
+<div class="pn help">
+  <div><span class="key">Molette</span> zoomer</div>
+  <div><span class="key">Clic droit</span> ou <span class="key">WASD</span> se déplacer</div>
+  <div><span class="key">Espace</span> recentrer sur la base</div>
+</div>
+<div class="pn coords">x 131 · y 127</div>
+
+<div class="pn tip">
+  <div class="kick">Touche 3 · Logistique</div>
+  <div class="ttl">Convoyeur</div>
+  <p>Glisse depuis une sortie jusqu'à une entrée pour tracer le chemin. Coûte <b>1 régolithe</b> par case.</p>
+</div>
+<div class="pn build">
+  <div class="kick">Construction</div>
+  <div class="slots">
+    <div class="slot" style="--cat:var(--c-ext)"><span class="k">1</span><img class="s" src="../../../../public/sprites/rts/buildings/top-down/extractor.png"><span class="c"><img src="../../../../public/sprites/rts/resources/top-down/regolith.png">10</span></div>
+    <div class="slot" style="--cat:var(--c-log)"><span class="k">2</span><img class="s" src="../../../../public/sprites/rts/buildings/top-down/storage_basic.png"><span class="c"><img src="../../../../public/sprites/rts/resources/top-down/regolith.png">20</span></div>
+    <div class="slot on" style="--cat:var(--c-log)"><span class="k">3</span><svg class="glyph" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 14h32M4 26h32M12 20l5-4v8zM24 20l5-4v8z" stroke-linejoin="round"/></svg><span class="c"><img src="../../../../public/sprites/rts/resources/top-down/regolith.png">1/case</span></div>
+    <div class="slot" style="--cat:var(--c-nrj)"><span class="k">4</span><img class="s" src="../../../../public/sprites/rts/buildings/top-down/solar_panel.png"><span class="c"><img src="../../../../public/sprites/rts/resources/top-down/regolith.png">10</span></div>
+    <div class="slot locked" style="--cat:var(--c-nrj)"><span class="k">5</span><img class="s" src="../../../../public/sprites/rts/buildings/top-down/battery_basic.png"><svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+    <div class="slot locked" style="--cat:var(--c-log)"><span class="k">6</span><img class="s" src="../../../../public/sprites/rts/buildings/top-down/merger_basic.png"><svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+    <div class="slot" style="--cat:var(--c-nrj)"><span class="k">7</span><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2 4 14h7l-1 8 9-12h-7z" stroke-linejoin="round"/></svg><span class="c">Lien</span></div>
+    <div class="slot locked" style="--cat:var(--c-exp)"><span class="k">8</span><img class="s" src="../../../../public/sprites/rts/buildings/top-down/watchtower.png"><svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+    <div class="slot locked" style="--cat:var(--c-trf)"><span class="k">9</span><img class="s" src="../../../../public/sprites/rts/buildings/top-down/converter.png"><svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+    <div class="slot locked" style="--cat:var(--c-trf)"><span class="k">0</span><img class="s" src="../../../../public/sprites/rts/buildings/top-down/synthesizer_basic.png"><svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+  </div>
+</div>
+
+<div class="pn dev">
+  <div class="top"><span class="tag">DEV</span><span class="kick">Bot</span><span class="mut" style="margin-left:auto;font-size:15px">en ligne</span></div>
+  <div class="row"><button class="btn primary">▶ Démarrer</button><select><option>Master</option></select></div>
+  <div class="row"><span class="mut">Graine</span><input value="42" size="4"><button class="btn ghost">Appliquer</button></div>
+</div>
+<div class="pn settings">
+  <button class="btn icon" title="Outils de simulation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+  <button class="btn icon" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+</div>
+<div class="scan"></div>
+
+<script>
+  const pitches = {
+    A: "Console de mission : poste de contrôle rétro-futuriste des années 70. Panneaux gris chaud texturés, chiffres sur petits écrans à phosphore vert, boutons physiques, voyants. Solide, technique, rassurant.",
+    B: "Signalétique orbitale : noir profond et typographie massive, comme la signalétique d'une station. Chaque famille de bâtiments a sa couleur (extraction jaune, énergie cyan, transformation rose, logistique blanc) qu'on retrouve partout pour s'orienter.",
+    C: "Habitat : science-fiction chaleureuse. Panneaux nuit violacée aux coins arrondis, polices rondes, accent pêche et liens d'énergie menthe. Accueillant et facile, moins « usine »."
+  };
+  const pitch = document.getElementById('pitch');
+  function setTheme(t) {
+    document.body.className = t;
+    document.querySelectorAll('.switch button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    document.querySelector('.scan').style.display = 'none';
+    document.querySelectorAll('.tagcat').forEach(el => { el.style.display = t === 'B' ? 'inline-block' : 'none'; el.textContent = 'Transfo.'; });
+    pitch.textContent = pitches[t];
+  }
+  document.querySelectorAll('.switch button').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.t)));
+  setTheme("A");
+  document.querySelector(".switch").style.display="none"; document.getElementById("pitch").style.display="none";
+</script>
+</body>
+</html>

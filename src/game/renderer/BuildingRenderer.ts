@@ -1,58 +1,33 @@
 import { Container, Graphics, Sprite, Texture, type Application } from 'pixi.js';
 import { createWorldLayer } from './worldLayer';
 import { TILE_SIZE } from '../constants';
-import {
-  CONVERTER_BUILDING_TYPE_ID,
-  EXTRACTOR_BUILDING_TYPE_ID,
-  HUB_BUILDING_TYPE_ID,
-  MERGER_BASIC_BUILDING_TYPE_ID,
-  SOLAR_PANEL_BUILDING_TYPE_ID,
-  STORAGE_BUILDING_TYPE_ID,
-  SYNTHESIZER_BUILDING_TYPE_ID,
-  WATCHTOWER_BUILDING_TYPE_ID,
-  EXTRACTOR_MK2_BUILDING_TYPE_ID,
-  getBuildingType,
-  isBeltTypeId,
-} from '../data/buildingCatalog';
+import { EXTRACTOR_MK2_BUILDING_TYPE_ID, getBuildingType, isBeltTypeId } from '../data/buildingCatalog';
 import type { GameEngine } from '../engine/GameEngine';
-import type { Building, PowerState } from '../types';
-import { drawBuildingPortMarkers } from './buildingPortMarkers';
+import type { Building } from '../types';
+import { drawPortLights, getPortLights } from './buildingPortMarkers';
 import { getBuildingTexture } from './TileSprite';
-import { PIXI } from '@/design/tokens';
+import { PIXI, PIXI_WORLD } from '@/design/tokens';
+import { getLightAnchor } from '../ui/spritePaths';
+import {
+  MACHINE_LIGHT_COLOR,
+  getMachineLightAlpha,
+  readMachineStatus,
+  type MachineLight,
+} from '../ui/machineStatus';
+import type { MachineLabel } from './world/WorldLabelRenderer';
+import { applyWorldShadow } from './world/shadow';
+import type { WorldTextures } from './world/worldTextures';
 
 const BUILDING_INSET = 2;
 const POWER_INDICATOR_RADIUS = 4;
-const POWER_INDICATOR_OFFSET = 7;
-// Building family palette (Architect's Drawing Board).
-// Each family owns a distinct token from the design system, scoped to
-// functional roles rather than decorative hues.
-const BUILDING_TINTS: Record<string, number> = {
-  [EXTRACTOR_BUILDING_TYPE_ID]: PIXI.accentWarm,
-  [STORAGE_BUILDING_TYPE_ID]: PIXI.accent,
-  [HUB_BUILDING_TYPE_ID]: PIXI.accent,
-  [SOLAR_PANEL_BUILDING_TYPE_ID]: PIXI.ok,
-  [MERGER_BASIC_BUILDING_TYPE_ID]: PIXI.inkMuted,
-  [WATCHTOWER_BUILDING_TYPE_ID]: PIXI.inkMuted,
-  [CONVERTER_BUILDING_TYPE_ID]: PIXI.accentWarm,
-  [SYNTHESIZER_BUILDING_TYPE_ID]: PIXI.accentWarm,
-};
+/** A building whose bitmap did not load shows a plain block in this colour. */
+const MISSING_ART_TINT = PIXI.inkFaint;
+const NO_TINT = 0xffffff;
 const DEFAULT_BUILDING_ALPHA = 0.95;
 
-const POWER_INDICATOR_COLORS: Record<Exclude<PowerState, 'neutral'>, number> = {
-  powered: PIXI.ok,
-  unpowered: PIXI.error,
-};
-
-export function getPowerIndicatorColor(state: PowerState): number | null {
-  if (state === 'neutral') return null;
-  return POWER_INDICATOR_COLORS[state];
-}
-
-export function getBuildingIndicatorColor(state: PowerState, hasBadInput: boolean, exhausted = false): number | null {
-  if (hasBadInput) return PIXI.error;
-  // An extractor on an exhausted deposit: amber, "not enough" (DESIGN.md).
-  if (exhausted) return PIXI.accentWarm;
-  return getPowerIndicatorColor(state);
+export interface BuildingRendererOptions {
+  /** Supplies each building type's soft silhouette (`buildingShadow`). */
+  readonly textures: WorldTextures;
 }
 
 function isBuildingVisible(
@@ -73,25 +48,50 @@ function isBuildingVisible(
   );
 }
 
+/**
+ * Buildings in view as pooled sprites, each over its soft shadow (a silhouette
+ * baked once per type, see `WorldTextures.buildingShadow`, in a layer under
+ * every building that the shared light shifts and fades), with port lights
+ * and a status light on top.
+ *
+ * A building's shadow is acquired and released with its sprite: buildings out
+ * of view cost nothing, and no shadow is ever drawn or filtered per frame.
+ */
 export class BuildingRenderer {
+  /** Camera layer of the shadows, under the buildings. */
+  private readonly shadowCamera: Container;
+  /** The shadows themselves, shifted and faded by `applyWorldShadow`. */
+  private readonly shadowLayer: Container;
   private readonly buildingContainer: Container;
   private readonly indicatorContainer: Container;
   private readonly portMarkerContainer: Container;
   private readonly spritePool: Sprite[] = [];
+  private readonly shadowPool: Sprite[] = [];
   private readonly activeSprites: Map<number, Sprite> = new Map();
+  private readonly activeShadows: Map<number, Sprite> = new Map();
   private readonly activeIndicators: Map<number, Graphics> = new Map();
   private readonly activePortMarkers: Map<number, Graphics> = new Map();
+  /** The connections/buildings revision each port light was drawn on. */
+  private readonly portMarkerKeys: Map<number, string> = new Map();
   private readonly indicatorPool: Graphics[] = [];
   private readonly portMarkerPool: Graphics[] = [];
-  private readonly indicatorColorCache: Map<number, number> = new Map();
+  private readonly indicatorLightCache: Map<number, MachineLight> = new Map();
+  private readonly labels: MachineLabel[] = [];
   private readonly engine: GameEngine;
+  private readonly textures: WorldTextures;
 
-  constructor(app: Application, engine: GameEngine) {
+  constructor(app: Application, engine: GameEngine, options: BuildingRendererOptions) {
     this.engine = engine;
+    this.textures = options.textures;
+    this.shadowCamera = createWorldLayer();
+    this.shadowLayer = new Container();
+    applyWorldShadow(this.shadowLayer);
+    this.shadowCamera.addChild(this.shadowLayer);
     this.buildingContainer = createWorldLayer();
     this.buildingContainer.sortableChildren = true;
     this.indicatorContainer = createWorldLayer();
     this.portMarkerContainer = createWorldLayer();
+    app.stage.addChild(this.shadowCamera);
     app.stage.addChild(this.buildingContainer);
     app.stage.addChild(this.portMarkerContainer);
     app.stage.addChild(this.indicatorContainer);
@@ -104,12 +104,27 @@ export class BuildingRenderer {
     this.buildingContainer.x = -viewport.centerX * viewport.zoom + viewport.screenWidth / 2;
     this.buildingContainer.y = -viewport.centerY * viewport.zoom + viewport.screenHeight / 2;
     this.buildingContainer.scale.set(viewport.zoom);
+    this.shadowCamera.position.copyFrom(this.buildingContainer.position);
+    this.shadowCamera.scale.set(viewport.zoom);
     this.indicatorContainer.x = this.buildingContainer.x;
     this.indicatorContainer.y = this.buildingContainer.y;
     this.indicatorContainer.scale.set(viewport.zoom);
     this.portMarkerContainer.x = this.buildingContainer.x;
     this.portMarkerContainer.y = this.buildingContainer.y;
     this.portMarkerContainer.scale.set(viewport.zoom);
+
+    // One alpha per light state for the whole frame: no timer per light.
+    const now = performance.now();
+    const lightAlpha: Record<MachineLight, number> = {
+      ok: getMachineLightAlpha('ok', now),
+      waiting: getMachineLightAlpha('waiting', now),
+      warn: getMachineLightAlpha('warn', now),
+      error: getMachineLightAlpha('error', now),
+      off: 0,
+    };
+    this.labels.length = 0;
+    // Port lights depend on the connections only: redrawn when they change, never per frame.
+    const portKey = `${this.engine.connections.version}:${this.engine.buildings.revision}`;
 
     const visibleIds = new Set<number>();
     for (const building of this.engine.getBuildings().values()) {
@@ -128,6 +143,12 @@ export class BuildingRenderer {
         this.buildingContainer.addChild(sprite);
         this.activeSprites.set(building.id, sprite);
       }
+      let shadow = this.activeShadows.get(building.id);
+      if (!shadow) {
+        shadow = this.acquireShadow();
+        this.shadowLayer.addChild(shadow);
+        this.activeShadows.set(building.id, shadow);
+      }
 
       const buildingTexture = getBuildingTexture(building.typeId);
       sprite.texture = buildingTexture ?? Texture.WHITE;
@@ -145,12 +166,23 @@ export class BuildingRenderer {
         sprite.height = type.footprint.h * TILE_SIZE - BUILDING_INSET * 2;
       }
       sprite.zIndex = zIndex;
-      const textureTint = building.typeId === EXTRACTOR_MK2_BUILDING_TYPE_ID ? PIXI.accent : 0xffffff;
-      sprite.tint = buildingTexture ? textureTint : (BUILDING_TINTS[building.typeId] ?? PIXI.ink);
+      const textureTint = building.typeId === EXTRACTOR_MK2_BUILDING_TYPE_ID ? PIXI_WORLD.materialLight : NO_TINT;
+      sprite.tint = buildingTexture ? textureTint : MISSING_ART_TINT;
       sprite.alpha = DEFAULT_BUILDING_ALPHA;
       sprite.visible = true;
 
-      if (type.ports.length === 0 || buildingTexture) {
+      // The silhouette is the sprite's own size plus its soft edge, centred on it and turned with it.
+      const silhouette = buildingTexture ? this.textures.buildingShadow.get(building.typeId) : undefined;
+      if (silhouette) {
+        shadow.texture = silhouette;
+        shadow.position.copyFrom(sprite.position);
+        shadow.angle = sprite.angle;
+        shadow.visible = true;
+      } else {
+        shadow.visible = false;
+      }
+
+      if (type.ports.length === 0) {
         this.releasePortMarker(building.id);
       } else {
         let portMarker = this.activePortMarkers.get(building.id);
@@ -158,34 +190,52 @@ export class BuildingRenderer {
           portMarker = this.acquirePortMarker();
           this.portMarkerContainer.addChild(portMarker);
           this.activePortMarkers.set(building.id, portMarker);
-          drawBuildingPortMarkers(portMarker, building, type);
+        }
+        if (this.portMarkerKeys.get(building.id) !== portKey) {
+          portMarker.clear();
+          drawPortLights(
+            portMarker,
+            getPortLights(building, type, (portId) => this.engine.connections.isPortConnected(building.id, portId)),
+          );
+          this.portMarkerKeys.set(building.id, portKey);
         }
         portMarker.visible = true;
       }
 
-      const powerState = this.engine.getBuildingPowerState(building.id);
-      const hasBadInput = !!this.engine.getProcessorLogisticsStatus(building.id)?.badInput;
-      const indicatorColor = getBuildingIndicatorColor(powerState, hasBadInput, this.engine.getDepositRemaining(building.id) === 0);
-      if (indicatorColor === null) {
+      const status = readMachineStatus(this.engine, building.id);
+      const anchor = getLightAnchor(building.typeId);
+      const lightX = (building.origin.x + type.footprint.w * anchor.x) * TILE_SIZE;
+      const lightY = (building.origin.y + type.footprint.h * anchor.y) * TILE_SIZE;
+
+      if (status.light === 'off') {
         this.releaseIndicator(building.id);
       } else {
         let indicator = this.activeIndicators.get(building.id);
-        const prevColor = this.indicatorColorCache.get(building.id);
         if (!indicator) {
           indicator = this.acquireIndicator();
           this.indicatorContainer.addChild(indicator);
           this.activeIndicators.set(building.id, indicator);
         }
-        indicator.x = building.origin.x * TILE_SIZE + POWER_INDICATOR_OFFSET;
-        indicator.y = building.origin.y * TILE_SIZE + POWER_INDICATOR_OFFSET;
-        if (prevColor !== indicatorColor) {
+        indicator.x = lightX;
+        indicator.y = lightY;
+        if (this.indicatorLightCache.get(building.id) !== status.light) {
           indicator.clear();
-          indicator.circle(0, 0, POWER_INDICATOR_RADIUS).fill({ color: indicatorColor, alpha: 1 });
-          indicator.stroke({ color: PIXI.bg, width: 1, alpha: 0.9 });
-          indicator.alpha = 1;
-          this.indicatorColorCache.set(building.id, indicatorColor);
+          indicator.circle(0, 0, POWER_INDICATOR_RADIUS).fill({ color: MACHINE_LIGHT_COLOR[status.light], alpha: 1 });
+          indicator.stroke({ color: PIXI.console, width: 1, alpha: 0.9 });
+          this.indicatorLightCache.set(building.id, status.light);
         }
+        indicator.alpha = lightAlpha[status.light];
         indicator.visible = true;
+      }
+
+      if (status.tag !== null && (status.light === 'warn' || status.light === 'error')) {
+        this.labels.push({
+          id: building.id,
+          x: (building.origin.x + type.footprint.w / 2) * TILE_SIZE,
+          y: building.origin.y * TILE_SIZE,
+          tag: status.tag,
+          light: status.light,
+        });
       }
     }
 
@@ -195,15 +245,37 @@ export class BuildingRenderer {
       sprite.visible = false;
       this.spritePool.push(sprite);
       this.activeSprites.delete(id);
+      this.releaseShadow(id);
       this.releasePortMarker(id);
       this.releaseIndicator(id);
     }
+  }
+
+  /** Tagged machines on screen this frame, for the map labels. */
+  getLabels(): readonly MachineLabel[] {
+    return this.labels;
   }
 
   private acquireSprite(): Sprite {
     const sprite = this.spritePool.pop() ?? new Sprite(Texture.WHITE);
     sprite.visible = true;
     return sprite;
+  }
+
+  private acquireShadow(): Sprite {
+    const shadow = this.shadowPool.pop() ?? new Sprite(Texture.EMPTY);
+    shadow.anchor.set(0.5);
+    shadow.visible = true;
+    return shadow;
+  }
+
+  private releaseShadow(id: number): void {
+    const shadow = this.activeShadows.get(id);
+    if (!shadow) return;
+    this.shadowLayer.removeChild(shadow);
+    shadow.visible = false;
+    this.shadowPool.push(shadow);
+    this.activeShadows.delete(id);
   }
 
   private acquireIndicator(): Graphics {
@@ -226,7 +298,7 @@ export class BuildingRenderer {
     indicator.visible = false;
     this.indicatorPool.push(indicator);
     this.activeIndicators.delete(id);
-    this.indicatorColorCache.delete(id);
+    this.indicatorLightCache.delete(id);
   }
 
   private releasePortMarker(id: number): void {
@@ -237,18 +309,24 @@ export class BuildingRenderer {
     marker.visible = false;
     this.portMarkerPool.push(marker);
     this.activePortMarkers.delete(id);
+    this.portMarkerKeys.delete(id);
   }
 
   destroy(): void {
+    this.shadowCamera.destroy({ children: true });
     this.buildingContainer.destroy({ children: true });
     this.portMarkerContainer.destroy({ children: true });
     this.indicatorContainer.destroy({ children: true });
     this.spritePool.length = 0;
+    this.shadowPool.length = 0;
     this.portMarkerPool.length = 0;
     this.indicatorPool.length = 0;
     this.activeSprites.clear();
+    this.activeShadows.clear();
     this.activePortMarkers.clear();
+    this.portMarkerKeys.clear();
     this.activeIndicators.clear();
-    this.indicatorColorCache.clear();
+    this.indicatorLightCache.clear();
+    this.labels.length = 0;
   }
 }

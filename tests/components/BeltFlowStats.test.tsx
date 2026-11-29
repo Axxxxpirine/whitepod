@@ -50,6 +50,6 @@ describe('BeltFlowStats load', () => {
 
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent(`Saturé90 / ${BELT_CAPACITY_PER_MIN}/min`);
-    expect(status.querySelector('.text-accent-warm')).not.toBeNull();
+    expect(status.querySelector('[data-tone="amber"]')).not.toBeNull();
   });
 });

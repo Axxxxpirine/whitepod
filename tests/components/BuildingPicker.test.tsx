@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { BuildBar } from '@/components/hud/BuildBar';
 import { BuildingPicker } from '@/components/hud/BuildingPicker';
 import {
   BATTERY_BASIC_BUILDING_TYPE_ID,
@@ -122,7 +123,7 @@ describe('BuildingPicker costs', () => {
 
     const storageCost = () => screen.getByRole('group', { name: new RegExp(`^Coût de ${STORAGE} : `) });
     expect(storageCost()).toHaveAccessibleName(expect.stringContaining('ressources insuffisantes'));
-    expect(storageCost().querySelector('[data-short]')).toHaveClass('text-accent-warm');
+    expect(storageCost().querySelector('[data-short]')).toHaveClass('text-amber');
     const storage = screen.getByRole('button', { name: STORAGE });
     expect(document.getElementById(storage.getAttribute('aria-describedby')!)).toHaveTextContent('Ressources insuffisantes');
 
@@ -235,3 +236,83 @@ describe('BuildingPicker shared slots', () => {
     expect(marks()).toEqual(['Convoyeur rapide']);
   });
 });
+
+describe('BuildBar', () => {
+  beforeEach(() => {
+    useGameStore.setState({ engine: null, selectedTool: { kind: 'select' }, worldVersion: 0 });
+  });
+
+  function stockedCampaign(regolith: number): GameEngine {
+    const engine = campaign();
+    engine.storageInventories.get(engine.getHubId()!)!.regolith = regolith;
+    return engine;
+  }
+
+  it('is a "Construction" panel of ten slots labelled 1 to 0', () => {
+    useGameStore.setState({ engine: stockedCampaign(1000) });
+    render(<BuildBar />);
+
+    const heading = screen.getByText('Construction');
+    expect(heading).toBeVisible();
+    expect(heading.compareDocumentPosition(screen.getByRole('toolbar')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const slots = within(screen.getByRole('toolbar')).getAllByRole('button');
+    expect(slots).toHaveLength(10);
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].forEach((key, i) => {
+      expect(slots[i]).toHaveTextContent(new RegExp(`^${key}`));
+    });
+  });
+
+  it('gives each slot its state: active in hand, locked, unaffordable, idle', () => {
+    useGameStore.setState({ engine: stockedCampaign(0), selectedTool: { kind: 'belt' } });
+    render(<BuildBar />);
+
+    expect(screen.getByRole('button', { name: 'Convoyeur' })).toHaveAttribute('data-state', 'active');
+    expect(screen.getByRole('button', { name: `${BATTERY}, verrouillé` })).toHaveAttribute('data-state', 'locked');
+    expect(screen.getByRole('button', { name: STORAGE })).toHaveAttribute('data-state', 'unaffordable');
+
+    act(() => {
+      campaignStock(useGameStore.getState().engine!, 1000);
+      useGameStore.getState().bumpWorldVersion();
+    });
+    expect(screen.getByRole('button', { name: STORAGE })).toHaveAttribute('data-state', 'idle');
+  });
+
+  it('shows the amount on the slot in amber when the stock cannot pay it', () => {
+    useGameStore.setState({ engine: stockedCampaign(0) });
+    render(<BuildBar />);
+
+    const storage = screen.getByRole('button', { name: STORAGE });
+    expect(storage).toHaveTextContent(String(STORAGE_REGOLITH));
+    expect(storage.querySelector('.text-amber')).not.toBeNull();
+  });
+
+  it('describes the hovered slot: key, name, sentence, cost', () => {
+    useGameStore.setState({ engine: stockedCampaign(1000) });
+    render(<BuildBar />);
+
+    const storage = screen.getByRole('button', { name: STORAGE });
+    const tooltip = document.getElementById(storage.getAttribute('aria-describedby')!)!;
+    expect(tooltip).toHaveAttribute('role', 'tooltip');
+    expect(tooltip).toHaveTextContent('Touche 2');
+    expect(within(tooltip).getByText(STORAGE)).toBeInTheDocument();
+    expect(tooltip.querySelector('[data-part="description"]')!.textContent!.length).toBeGreaterThan(10);
+    expect(within(tooltip).getByRole('group', { name: new RegExp(`^Coût de ${STORAGE} : `) })).toHaveTextContent(
+      String(STORAGE_REGOLITH),
+    );
+  });
+
+  it('tells a locked slot what unlocks it, with no cost', () => {
+    useGameStore.setState({ engine: stockedCampaign(1000) });
+    render(<BuildBar />);
+
+    const battery = screen.getByRole('button', { name: `${BATTERY}, verrouillé` });
+    const tooltip = document.getElementById(battery.getAttribute('aria-describedby')!)!;
+    expect(tooltip).toHaveTextContent('Touche 5');
+    expect(tooltip).toHaveTextContent('Débloqué par : Premières extractions');
+    expect(within(tooltip).queryByRole('group')).toBeNull();
+  });
+});
+
+function campaignStock(engine: GameEngine, regolith: number) {
+  engine.storageInventories.get(engine.getHubId()!)!.regolith = regolith;
+}

@@ -6,6 +6,7 @@ import { BeltRenderer } from '@/game/renderer/BeltRenderer';
 import { EnergyLinkRenderer, type EnergyLinkMode } from '@/game/renderer/EnergyLinkRenderer';
 import { Direction, ResourceType, TileType, type BuildingId } from '@/game/types';
 import { MAP_CENTER } from '@/game/constants';
+import { fakeWorldTextures } from './fakeWorldTextures';
 
 /**
  * The simulation notifies the world several times a second (every extraction
@@ -14,6 +15,11 @@ import { MAP_CENTER } from '@/game/constants';
 
 const app = () => ({ stage: new Container() }) as unknown as Application;
 const graphicsOf = (renderer: unknown) => (renderer as { graphics: Graphics }).graphics;
+/** Belts are pooled sprites: "redrawing" them is working out every piece again. */
+const spyOnBeltPieces = (renderer: BeltRenderer) =>
+  vi.spyOn(renderer as unknown as { rebuildPieces: () => void }, 'rebuildPieces');
+const beltRenderer = (engine: GameEngine) =>
+  new BeltRenderer(app(), engine, { textures: fakeWorldTextures(), movingBeltIds: () => new Set<BuildingId>() });
 
 /** A powered extractor delivering to a storage, in the middle of the view. */
 function runningLine() {
@@ -46,9 +52,9 @@ function simulate(engine: GameEngine, seconds: number): number {
 describe('map layers redraw on change only', () => {
   it('does not redraw the belts on simulation beats, only when a belt changes', () => {
     const { engine, extractor } = runningLine();
-    const renderer = new BeltRenderer(app(), engine);
+    const renderer = beltRenderer(engine);
     renderer.render();
-    const clear = vi.spyOn(graphicsOf(renderer), 'clear');
+    const clear = spyOnBeltPieces(renderer);
 
     expect(simulate(engine, 10)).toBeGreaterThan(0);
     renderer.render();
@@ -83,9 +89,9 @@ describe('map layers redraw on change only', () => {
     const trunk = engine.placeBelt({ building: merger, port: 'out_east' }, { building: storage, port: 'in_south' });
     if (!trunk.ok) throw new Error(`trunk: ${trunk.reason}`);
 
-    const renderer = new BeltRenderer(app(), engine);
+    const renderer = beltRenderer(engine);
     renderer.render();
-    const clear = vi.spyOn(graphicsOf(renderer), 'clear');
+    const clear = spyOnBeltPieces(renderer);
 
     simulate(engine, 30);
     expect(engine.getSaturatedBeltSegments().length).toBeGreaterThan(0);
@@ -97,7 +103,9 @@ describe('map layers redraw on change only', () => {
   it('leaves the power links alone at rest, and redraws them when a link changes', () => {
     const { engine, extractor, solar } = runningLine();
     let mode: EnergyLinkMode = 'normal';
-    const renderer = new EnergyLinkRenderer(app(), engine, () => ({ mode, pendingSourceId: null, mouseWorldPos: null }));
+    const renderer = new EnergyLinkRenderer(app(), engine, () => ({ mode, pendingSourceId: null, mouseWorldPos: null }), {
+      textures: fakeWorldTextures(),
+    });
     renderer.render();
     const clear = vi.spyOn(graphicsOf(renderer), 'clear');
 
@@ -120,11 +128,13 @@ describe('map layers redraw on change only', () => {
 
   it('moves belts and power links with the camera without redrawing them', () => {
     const { engine } = runningLine();
-    const belts = new BeltRenderer(app(), engine);
-    const links = new EnergyLinkRenderer(app(), engine, () => ({ mode: 'normal', pendingSourceId: null, mouseWorldPos: null }));
+    const belts = beltRenderer(engine);
+    const links = new EnergyLinkRenderer(app(), engine, () => ({ mode: 'normal', pendingSourceId: null, mouseWorldPos: null }), {
+      textures: fakeWorldTextures(),
+    });
     belts.render();
     links.render();
-    const clearBelts = vi.spyOn(graphicsOf(belts), 'clear');
+    const clearBelts = spyOnBeltPieces(belts);
     const clearLinks = vi.spyOn(graphicsOf(links), 'clear');
 
     // Across the map and back, zoomed out and in: what is drawn does not depend on the view.

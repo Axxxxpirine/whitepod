@@ -10,6 +10,9 @@ import {
   SOLAR_PANEL_BUILDING_TYPE_ID,
 } from '@/game/data/buildingCatalog';
 import { TILE_SIZE } from '@/game/constants';
+import { BELT_ITEM_SIZE } from '@/game/renderer/world/worldTextures';
+import { PIXI_WORLD } from '@/design/tokens';
+import { fakeWorldTextures } from './fakeWorldTextures';
 
 function resolveResources(engine: GameEngine, beltId: BuildingId): ReadonlyArray<ResourceType> {
   return resolveBeltFlow(engine, beltId).map((e) => e.resourceType);
@@ -23,8 +26,8 @@ function makeEngine() {
   return engine;
 }
 
-function createAnimator(engine: GameEngine) {
-  return new BeltFlowAnimator({ stage: new Container() } as unknown as Application, engine);
+function createAnimator(engine: GameEngine, textures = fakeWorldTextures()) {
+  return new BeltFlowAnimator({ stage: new Container() } as unknown as Application, engine, { textures });
 }
 
 function focusViewportOnBelts(engine: GameEngine): void {
@@ -34,6 +37,7 @@ function focusViewportOnBelts(engine: GameEngine): void {
 
 interface AnimatorInternals {
   activeSprites: Map<number, Sprite>;
+  activeShadows: Map<number, Sprite>;
   flowComponents: Map<number, {
     orderedBeltIds: readonly number[];
     pathLength: number;
@@ -600,6 +604,36 @@ describe('BeltFlowAnimator', () => {
     animator.destroy();
   });
 
+  it('reports the belts of a fed line as moving, and not those of an empty line', () => {
+    const engine = makeEngine();
+    poweredLine(engine, 1);
+    engine.placeResource(2, 5, ResourceType.Hydrogen);
+    const idleExtractorId = engine.placeBuilding(EXTRACTOR_BUILDING_TYPE_ID, { x: 2, y: 5 })!;
+    const idleTargetId = engine.placeBuilding('placeholder_node_1x1', { x: 7, y: 5 })!;
+    const idle = engine.placeBelt(
+      { building: idleExtractorId, port: 'out_east' },
+      { building: idleTargetId, port: 'in_west' },
+    );
+    if (!idle.ok) throw new Error(`belt placement failed: ${idle.reason}`);
+    const animator = createAnimator(engine);
+    animator.update(0);
+
+    const fedBelts = [...internals(animator).flowComponents.values()]
+      .map((component) => component.orderedBeltIds)
+      .find((ids) => !ids.includes(idle.segmentIds[0]!))!;
+    const moving = animator.getMovingBeltIds();
+    for (const id of fedBelts) expect(moving.has(id)).toBe(true);
+    for (const id of idle.segmentIds) expect(moving.has(id)).toBe(false);
+    expect(moving.size).toBe(fedBelts.length);
+
+    // Same flows on the next beat: the same set, so the belt layer has nothing to redo.
+    internals(animator).worldDirty = true;
+    animator.update(0);
+    expect(animator.getMovingBeltIds()).toBe(moving);
+
+    animator.destroy();
+  });
+
   it('draws nothing for a line out of view, and draws it again when the camera comes back', () => {
     const engine = makeEngine();
     poweredLine(engine, 1);
@@ -620,6 +654,42 @@ describe('BeltFlowAnimator', () => {
     animator.render();
     expect(internals(animator).activeSprites.size).toBeGreaterThan(0);
 
+    animator.destroy();
+  });
+
+  it('casts a soft shadow under each item, released with it when the line leaves the view', () => {
+    const engine = makeEngine();
+    poweredLine(engine, 1);
+    const textures = fakeWorldTextures();
+    const animator = createAnimator(engine, textures);
+    focusViewportOnBelts(engine);
+    animator.update(16);
+    animator.render();
+
+    const { activeSprites, activeShadows } = internals(animator);
+    expect(activeShadows.size).toBe(activeSprites.size);
+    const [key, item] = activeSprites.entries().next().value as [number, Sprite];
+    const shadow = activeShadows.get(key)!;
+    expect(shadow.texture).toBe(textures.itemShadow.get(ResourceType.Regolith));
+    expect([shadow.anchor.x, shadow.anchor.y]).toEqual([0.5, 0.5]);
+    expect(shadow.x).toBeCloseTo(item.x + BELT_ITEM_SIZE / 2);
+    expect(shadow.y).toBeCloseTo(item.y + BELT_ITEM_SIZE / 2);
+    const layer = shadow.parent!;
+    expect([layer.x, layer.y, layer.alpha]).toEqual([PIXI_WORLD.shadow.dx, PIXI_WORLD.shadow.dy, PIXI_WORLD.shadow.alpha]);
+    // Under the items.
+    expect(layer.parent!.children.indexOf(layer)).toBeLessThan(layer.parent!.children.indexOf(item.parent!));
+
+    // The shadow follows its item frame to frame.
+    animator.update(16);
+    animator.render();
+    expect(internals(animator).activeShadows.get(key)).toBe(shadow);
+    expect(shadow.x).toBeCloseTo(internals(animator).activeSprites.get(key)!.x + BELT_ITEM_SIZE / 2);
+
+    engine.viewport.centerX = 200 * TILE_SIZE;
+    engine.viewport.centerY = 200 * TILE_SIZE;
+    animator.update(16);
+    animator.render();
+    expect(internals(animator).activeShadows.size).toBe(0);
     animator.destroy();
   });
 });

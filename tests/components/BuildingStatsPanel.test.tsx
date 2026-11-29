@@ -19,11 +19,9 @@ describe('BuildingStatsPanel', () => {
     const buildingId = engine.placeBuilding('converter_basic', { x: 6, y: 6 })!;
     const building = engine.getBuildings().get(buildingId)!;
 
-    const { container } = render(
-      <BuildingStatsPanel building={building} engine={engine} worldTick={0} energyVersion={0} />,
-    );
+    render(<BuildingStatsPanel building={building} engine={engine} worldTick={0} energyVersion={0} />);
 
-    expect(container.querySelector('.grid.grid-cols-3.gap-1')).not.toBeNull();
+    expect(screen.getByRole('group', { name: 'Recettes' })).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(5);
     expect(screen.getByRole('button', { name: 'Recette Oxyde de fer' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Recette Carbone' })).toBeInTheDocument();
@@ -106,5 +104,118 @@ describe('BuildingStatsPanel', () => {
     expect(silica).toHaveTextContent('Débloqué par : Alliages légers');
     fireEvent.click(silica);
     expect(engine.getProcessorState(buildingId!)?.recipeId).toBeNull();
+  });
+
+  it('shows the inactive processor with its rows and an idle status', () => {
+    const engine = makeEngine();
+    const buildingId = engine.placeBuilding('converter_basic', { x: 14, y: 14 })!;
+    const building = engine.getBuildings().get(buildingId)!;
+
+    render(<BuildingStatsPanel building={building} engine={engine} worldTick={0} energyVersion={0} />);
+
+    expect(screen.getByText('Entrée')).toBeInTheDocument();
+    expect(screen.getByText('Sortie')).toBeInTheDocument();
+    expect(screen.getByText('Énergie')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Recette active/ })).not.toBeInTheDocument();
+    // No network: the map blinks "Sans énergie", so the chip says the same.
+    expect(screen.getByRole('status')).toHaveTextContent('Sans énergie');
+    expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'warn');
+    const row = (label: string) => screen.getByText(label).parentElement!;
+    expect(row('Entrée')).toHaveTextContent('—');
+    expect(row('Sortie')).toHaveTextContent('—');
+  });
+
+  it('says Inactif for a powered processor with no recipe', () => {
+    const engine = makeEngine();
+    const id = engine.placeBuilding('converter_basic', { x: 14, y: 14 })!;
+    engine.getBuildingPowerState = () => 'powered';
+    render(<BuildingStatsPanel building={engine.getBuildings().get(id)!} engine={engine} worldTick={0} energyVersion={0} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Inactif');
+    expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'off');
+  });
+
+  describe('processor status', () => {
+    type Flags = { badInput: boolean; missingInput: boolean; blockedOutput: boolean };
+    const none: Flags = { badInput: false, missingInput: false, blockedOutput: false };
+
+    function renderWith(flags: Partial<Flags>, powered: boolean) {
+      const engine = makeEngine();
+      const id = engine.placeBuilding('converter_basic', { x: 20, y: 20 })!;
+      engine.setProcessorRecipe(id, 'iron_oxide');
+      engine.getProcessorLogisticsStatus = () => ({ ...none, ...flags, assignments: [] });
+      engine.getBuildingPowerState = () => (powered ? 'powered' : 'unpowered');
+      render(<BuildingStatsPanel building={engine.getBuildings().get(id)!} engine={engine} worldTick={0} energyVersion={0} />);
+      return (label: string) => screen.getByText(label).parentElement!;
+    }
+
+    it('runs: input supplied, output free, green chip', () => {
+      const row = renderWith({}, true);
+      expect(row('Entrée')).toHaveTextContent('Fournie');
+      expect(row('Sortie')).toHaveTextContent('Libre');
+      expect(screen.getByRole('status')).toHaveTextContent('En marche');
+      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'ok');
+    });
+
+    it('reads the input and output rows from the logistics flags', () => {
+      const row = renderWith({ missingInput: true, blockedOutput: true }, true);
+      expect(row('Entrée')).toHaveTextContent('Manquante');
+      expect(row('Sortie')).toHaveTextContent('Pleine');
+    });
+
+    it('reports an incompatible input first, whatever else is wrong', () => {
+      const row = renderWith({ badInput: true, missingInput: true, blockedOutput: true }, false);
+      expect(row('Entrée')).toHaveTextContent('Incompatible');
+      expect(screen.getByRole('status')).toHaveTextContent('Mauvaise entrée');
+      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'error');
+    });
+
+    it('reports a blocked output before an unpowered machine', () => {
+      const row = renderWith({ missingInput: true, blockedOutput: true }, false);
+      expect(screen.getByRole('status')).toHaveTextContent('Sortie bloquée');
+      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'error');
+      expect(row('Sortie')).not.toHaveTextContent(/bloquée/i);
+    });
+
+    it('reports an unpowered machine before a missing input', () => {
+      renderWith({ missingInput: true }, false);
+      expect(screen.getByRole('status')).toHaveTextContent('Sans énergie');
+      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'warn');
+    });
+
+    it('waits on a missing input in amber, without a map tag', () => {
+      renderWith({ missingInput: true }, true);
+      expect(screen.getByRole('status')).toHaveTextContent('En attente d’entrée');
+      expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'warn');
+    });
+  });
+
+  it('turns the battery bar amber below 20 % charge', () => {
+    const engine = makeEngine();
+    const id = engine.placeBuilding('battery_basic', { x: 24, y: 24 })!;
+    const building = engine.getBuildings().get(id)!;
+    engine.batteryCharges.set(id, 0);
+    const { rerender } = render(<BuildingStatsPanel building={building} engine={engine} worldTick={0} energyVersion={0} />);
+    expect(screen.getByRole('progressbar', { name: 'Charge de la batterie' })).toHaveAttribute('data-tone', 'amber');
+
+    engine.batteryCharges.set(id, 1e6);
+    rerender(<BuildingStatsPanel building={building} engine={engine} worldTick={1} energyVersion={0} />);
+    expect(screen.getByRole('progressbar', { name: 'Charge de la batterie' })).toHaveAttribute('data-tone', 'phosphor');
+  });
+
+  it('shows the active recipe as inputs to output with its rate, and the cycle progress', () => {
+    const engine = makeEngine();
+    const buildingId = engine.placeBuilding('converter_basic', { x: 16, y: 16 })!;
+    engine.setProcessorRecipe(buildingId, 'iron_oxide');
+    engine.getProcessorState(buildingId)!.cycleProgress = 1;
+    const building = engine.getBuildings().get(buildingId)!;
+
+    render(<BuildingStatsPanel building={building} engine={engine} worldTick={0} energyVersion={0} />);
+
+    const row = screen.getByRole('group', { name: /Recette active/ });
+    expect(row).toHaveTextContent('/min');
+    expect(row.querySelectorAll('img').length).toBeGreaterThanOrEqual(2);
+    const bar = screen.getByRole('progressbar', { name: 'Cycle' });
+    expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
   });
 });

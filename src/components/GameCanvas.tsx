@@ -6,10 +6,14 @@ import { loadTerrainMaterials } from '@/game/renderer/terrainMaterials';
 import { GridRenderer } from '@/game/renderer/GridRenderer';
 import { ResourceRenderer } from '@/game/renderer/ResourceRenderer';
 import { TerrainDecalRenderer } from '@/game/renderer/TerrainDecalRenderer';
-import { BuildingRenderer } from '@/game/renderer/BuildingRenderer';
-import { BeltRenderer } from '@/game/renderer/BeltRenderer';
-import { EnergyLinkRenderer } from '@/game/renderer/EnergyLinkRenderer';
-import { BeltFlowAnimator } from '@/game/renderer/BeltFlowAnimator';
+import type { BuildingRenderer } from '@/game/renderer/BuildingRenderer';
+import { WorldLabelRenderer, type MachineLabel } from '@/game/renderer/world/WorldLabelRenderer';
+import { SelectionRenderer } from '@/game/renderer/world/SelectionRenderer';
+import type { BeltRenderer } from '@/game/renderer/BeltRenderer';
+import type { EnergyLinkRenderer } from '@/game/renderer/EnergyLinkRenderer';
+import type { BeltFlowAnimator } from '@/game/renderer/BeltFlowAnimator';
+import { createGroundRenderers } from '@/game/renderer/world/groundRenderers';
+import { buildWorldTextures, type WorldTextures } from '@/game/renderer/world/worldTextures';
 import { PlacementPreviewRenderer } from '@/game/renderer/PlacementPreviewRenderer';
 import { BuildingHighlightRenderer } from '@/game/renderer/BuildingHighlightRenderer';
 import { DayNightOverlayRenderer } from '@/game/renderer/DayNightOverlayRenderer';
@@ -29,7 +33,7 @@ import { OfflineSession } from '@/game/idle/OfflineSession';
 import { PIXI } from '@/design/tokens';
 import { createDebouncedTask, type DebouncedTask } from '@/lib/debouncedTask';
 import { useGameStore } from '@/store/useGameStore';
-import { loadBuildingTextures, loadResourceTextures } from '@/game/renderer/TileSprite';
+import { loadBuildingTextures, loadResourceTextures, loadedBitmaps } from '@/game/renderer/TileSprite';
 import { ResourceType, type SelectedTool } from '@/game/types';
 import { getBuildingType } from '@/game/data/buildingCatalog';
 import { finalizePendingScenarioInstall } from '@/game/scenarios/applyScenario';
@@ -97,7 +101,11 @@ export function GameCanvas() {
     let terrainDecalRenderer: TerrainDecalRenderer | null = null;
     let resourceRenderer: ResourceRenderer | null = null;
     let buildingRenderer: BuildingRenderer | null = null;
+    let worldLabelRenderer: WorldLabelRenderer | null = null;
+    let selectionRenderer: SelectionRenderer | null = null;
+    const mapLabels: MachineLabel[] = [];
     let beltRenderer: BeltRenderer | null = null;
+    let worldTextures: WorldTextures | null = null;
     let beltFlowAnimator: BeltFlowAnimator | null = null;
     let placementPreviewRenderer: PlacementPreviewRenderer | null = null;
     let buildingHighlightRenderer: BuildingHighlightRenderer | null = null;
@@ -296,44 +304,71 @@ export function GameCanvas() {
         },
       });
 
+      worldTextures = buildWorldTextures(app.renderer, loadedBitmaps());
       gridRenderer = new GridRenderer(app, engine);
       terrainDecalRenderer = new TerrainDecalRenderer(app, engine);
       resourceRenderer = new ResourceRenderer(app, engine);
-      buildingRenderer = new BuildingRenderer(app, engine);
-      beltRenderer = new BeltRenderer(app, engine);
-      beltFlowAnimator = new BeltFlowAnimator(app, engine);
+      const mouseScreenPos = { x: 0, y: 0, valid: false };
+      const ground = createGroundRenderers(app, engine, {
+        textures: worldTextures,
+        linkPreview: () => {
+          const { selectedTool, pendingEnergyLinkSource } = useGameStore.getState();
+          const isEnergyLink = selectedTool.kind === 'energy_link';
+          let mouseWorldPos: { x: number; y: number } | null = null;
+          if (isEnergyLink && pendingEnergyLinkSource !== null && mouseScreenPos.valid) {
+            const { wx, wy } = screenToWorld(engine.viewport, mouseScreenPos.x, mouseScreenPos.y);
+            mouseWorldPos = { x: wx, y: wy };
+          }
+          return {
+            mode: isEnergyLink ? 'energy_link' : 'normal',
+            pendingSourceId: isEnergyLink ? pendingEnergyLinkSource : null,
+            mouseWorldPos,
+          };
+        },
+      });
+      energyLinkRenderer = ground.energyLinks;
+      beltRenderer = ground.belts;
+      beltFlowAnimator = ground.beltFlow;
+      buildingRenderer = ground.buildings;
       buildingHighlightRenderer = new BuildingHighlightRenderer(app, engine, () => {
         const { selectedTool } = useGameStore.getState();
         return { selectedTool };
+      });
+      selectionRenderer = new SelectionRenderer(app, engine, () => {
+        const { selectedBuildingId } = useGameStore.getState();
+        return { selectedBuildingId };
       });
       placementPreviewRenderer = new PlacementPreviewRenderer(app, engine, () => {
         const { selectedTool, hoverTile, beltPreview, currentBuildingRotation } = useGameStore.getState();
         return { selectedTool, hoverTile, beltPreview, currentBuildingRotation };
       });
-      const mouseScreenPos = { x: 0, y: 0, valid: false };
-      energyLinkRenderer = new EnergyLinkRenderer(app, engine, () => {
-        const { selectedTool, pendingEnergyLinkSource } = useGameStore.getState();
-        const isEnergyLink = selectedTool.kind === 'energy_link';
-        let mouseWorldPos: { x: number; y: number } | null = null;
-        if (isEnergyLink && pendingEnergyLinkSource !== null && mouseScreenPos.valid) {
-          const { wx, wy } = screenToWorld(engine.viewport, mouseScreenPos.x, mouseScreenPos.y);
-          mouseWorldPos = { x: wx, y: wy };
-        }
-        return {
-          mode: isEnergyLink ? 'energy_link' : 'normal',
-          pendingSourceId: isEnergyLink ? pendingEnergyLinkSource : null,
-          mouseWorldPos,
-        };
-      });
+      // Over the buildings, under the fog: joints of touching footprints and the link being drawn.
+      app.stage.addChild(energyLinkRenderer.overlayLayer);
       fogOfWarRenderer = new FogOfWarRenderer(app, engine, () => {
         const { selectedTool, hoverTile } = useGameStore.getState();
         return { selectedTool, hoverTile };
       });
       dayNightOverlayRenderer = new DayNightOverlayRenderer(app, engine);
-      minimapRenderer = new MinimapRenderer(app, engine, () => {
-        const { selectedTool, hoverTile } = useGameStore.getState();
-        return { selectedTool, hoverTile };
-      });
+      worldLabelRenderer = new WorldLabelRenderer(
+        app,
+        engine,
+        () => {
+          mapLabels.length = 0;
+          for (const label of buildingRenderer!.getLabels()) mapLabels.push(label);
+          for (const label of placementPreviewRenderer!.getLabels()) mapLabels.push(label);
+          return mapLabels;
+        },
+        () => useGameStore.getState().effectiveUiScale,
+      );
+      minimapRenderer = new MinimapRenderer(
+        app,
+        engine,
+        () => {
+          const { selectedTool, hoverTile } = useGameStore.getState();
+          return { selectedTool, hoverTile };
+        },
+        () => useGameStore.getState().effectiveUiScale,
+      );
 
       const currentInputHandler = new InputHandler(
         engine,
@@ -593,10 +628,12 @@ export function GameCanvas() {
         beltRenderer!.render();
         beltFlowAnimator!.render();
         buildingHighlightRenderer!.render();
+        selectionRenderer!.render();
         placementPreviewRenderer!.render();
         energyLinkRenderer!.render();
         fogOfWarRenderer!.render();
         dayNightOverlayRenderer!.render();
+        worldLabelRenderer!.render();
         minimapRenderer!.render();
         engine.grid.clearDirty();
       });
@@ -633,12 +670,14 @@ export function GameCanvas() {
         if (handleBeforeUnload) window.removeEventListener('beforeunload', handleBeforeUnload);
         if (handlePageHide) window.removeEventListener('pagehide', handlePageHide);
         useGameStore.getState().setBeltPreview(null);
+        selectionRenderer?.destroy();
         placementPreviewRenderer?.destroy();
         buildingHighlightRenderer?.destroy();
         beltFlowAnimator?.destroy();
         beltRenderer?.destroy();
         energyLinkRenderer?.destroy();
         fogOfWarRenderer?.destroy();
+        worldLabelRenderer?.destroy();
         dayNightOverlayRenderer?.destroy();
         minimapRenderer?.destroy();
         keyboardHandler?.destroy();
@@ -647,6 +686,8 @@ export function GameCanvas() {
         resourceRenderer?.destroy();
         terrainDecalRenderer?.destroy();
         gridRenderer?.destroy();
+        // After every sprite that shows them is gone.
+        worldTextures?.destroy();
         app?.destroy(true);
       }
     };
@@ -662,7 +703,7 @@ export function GameCanvas() {
     <>
       <div ref={containerRef} className={`w-full h-full ${CURSOR_CLASS[selectedToolKind]}`} />
       {saveFailed && (
-        <p role="alert" className="absolute inset-x-0 top-0 z-50 mx-auto w-fit border border-accent-warm bg-surface px-3 py-2 text-sm text-ink">
+        <p role="alert" className="absolute inset-x-0 top-0 z-hud mx-auto w-fit border border-amber bg-console px-3 py-2 text-small text-ink">
           Sauvegarde indisponible. Gardez cet onglet ouvert pour conserver votre progression.
         </p>
       )}
@@ -671,7 +712,7 @@ export function GameCanvas() {
         aria-label="Progression hors ligne"
         onCancel={(event) => event.preventDefault()}
         onKeyDown={(event) => event.stopPropagation()}
-        className="m-auto rounded-md border border-border bg-surface px-4 py-3 text-sm text-ink backdrop:bg-bg/75"
+        className="m-auto rounded-sm border border-line bg-console px-4 py-3 text-small text-ink backdrop:bg-screen/75"
       >
         Calcul de la progression hors ligne…
       </dialog>

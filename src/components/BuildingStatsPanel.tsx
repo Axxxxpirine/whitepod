@@ -1,6 +1,5 @@
 import { memo } from 'react';
-import type { LucideIcon } from 'lucide-react';
-import { Activity, Battery, Flame, GitMerge, Layers, Lock, Pickaxe, Sun, Zap } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import { RESOURCE_ENTRIES, getResourceSprite } from '@/game/ui/resourcePresentation';
 import { lockedHint } from '@/game/ui/unlockPresentation';
 import {
@@ -27,7 +26,9 @@ import { resolveBeltFlow } from '@/game/flow/resolveBeltFlow';
 import { formatAmount } from '@/game/ui/depositPresentation';
 import { energyInClockHours, formatEnergy, formatRate } from '@/game/ui/numberPresentation';
 import { BeltFlowStats } from './BeltFlowStats';
-import { Icon } from './ui';
+import { readMachineStatus, type MachineStatus } from '@/game/ui/machineStatus';
+import { InspectorRow, StatusChip, type InspectorTone } from './hud/InspectorPanel';
+import { Icon, Kicker, ProgressBar, Readout, Screen } from './ui';
 
 interface BuildingStatsPanelProps {
   building: Building;
@@ -48,29 +49,19 @@ export const BuildingStatsPanel = memo(function BuildingStatsPanel({ building, e
 
   if (isExtractorTypeId(building.typeId)) {
     const resource = engine.getResourceAt(building.origin.x, building.origin.y);
-    const { isPowered, label: powerLabel, className: powerClass } = powerStatus(engine, building.id);
+    const { isPowered, label: powerLabel, tone: powerTone } = powerStatus(engine, building.id);
     const remaining = engine.getDepositRemaining(building.id) ?? 0;
     const exhausted = remaining === 0;
     const rate = isPowered && !exhausted ? extractorRatePerMinute(building.typeId) : 0;
-    // DESIGN.md: amber means "not enough".
+    // Amber means "not enough".
     const depositValue = exhausted ? 'Épuisé' : engine.depletesDeposits ? formatAmount(remaining) : 'Illimité';
 
     rows = (
       <>
-        <StatRow icon={Pickaxe} label="Ressource" value={resourceTypeLabel(resource)} />
-        <StatRow
-          icon={Layers}
-          label="Gisement"
-          value={depositValue}
-          valueClass={exhausted ? 'text-accent-warm' : 'text-ink'}
-        />
-        <StatRow icon={Zap} label="Énergie" value={powerLabel} valueClass={powerClass} />
-        <StatRow
-          icon={Activity}
-          label="Débit"
-          value={formatRate(rate)}
-          valueClass={isPowered ? 'text-ink' : 'text-ink-muted'}
-        />
+        <InspectorRow label="Ressource" value={resourceTypeLabel(resource)} />
+        <InspectorRow label="Gisement" value={depositValue} tone={exhausted ? 'amber' : 'default'} />
+        <InspectorRow label="Énergie" value={powerLabel} tone={powerTone} />
+        <InspectorRow label="Débit" value={formatRate(rate)} muted={!isPowered} />
       </>
     );
   } else if (isStorageTypeId(building.typeId)) {
@@ -78,13 +69,13 @@ export const BuildingStatsPanel = memo(function BuildingStatsPanel({ building, e
     const visibleStock = RESOURCE_ENTRIES.filter((r) => stock[r.key] > 0);
 
     rows = visibleStock.length > 0 ? (
-      <div className="grid grid-cols-3 gap-1">
+      <div role="group" aria-label="Stock" className="grid grid-cols-3 gap-2">
         {visibleStock.map((r) => (
           <ResourceStockCard key={r.key} sprite={r.sprite} alt={resourceTypeLabel(r.type)} count={stock[r.key]} />
         ))}
       </div>
     ) : (
-      <div className="py-0.5 text-center text-xs text-ink-muted">Stockage vide</div>
+      <div className="py-1 text-center font-sans text-small text-ink-muted">Stockage vide</div>
     );
   } else if (building.typeId === BATTERY_BASIC_BUILDING_TYPE_ID) {
     const batterySpec = getBuildingType(building.typeId)?.energy?.battery;
@@ -92,21 +83,14 @@ export const BuildingStatsPanel = memo(function BuildingStatsPanel({ building, e
       const charge = engine.batteryCharges.get(building.id) ?? 0;
       const percent = Math.round((charge / batterySpec.capacity) * 100);
 
-      const lowCharge = percent < 20;
       rows = (
         <>
-          <StatRow icon={Battery} label="Charge" value={`${percent}%`} />
-          <StatRow
-            icon={Zap}
+          <InspectorRow label="Charge" value={`${percent}%`} tone={percent < 20 ? 'amber' : 'default'} />
+          <InspectorRow
             label="Réserve"
             value={`${energyInClockHours(charge)} / ${formatEnergy(batterySpec.capacity)}`}
           />
-          <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-sm bg-surface-2">
-            <div
-              className={`h-full rounded-sm transition-[width] duration-[var(--duration-panel)] ${lowCharge ? 'bg-accent-warm' : 'bg-accent'}`}
-              style={{ width: `${percent}%` }}
-            />
-          </div>
+          <ProgressBar value={charge / batterySpec.capacity} label="Charge de la batterie" segmented tone={percent < 20 ? 'amber' : 'phosphor'} />
         </>
       );
     }
@@ -128,52 +112,41 @@ export const BuildingStatsPanel = memo(function BuildingStatsPanel({ building, e
 
     rows = (
       <>
-        <StatRow icon={GitMerge} label={isSplitter ? 'Sorties' : 'Entrées'} value={`${connectedSide}/${totalSide}`} />
-        <StatRow icon={Activity} label="Ressources" value={resourceList} />
+        <InspectorRow label={isSplitter ? 'Sorties' : 'Entrées'} value={`${connectedSide}/${totalSide}`} />
+        <InspectorRow label="Ressources" value={resourceList} />
       </>
     );
   } else if (isFuelCellTypeId(building.typeId)) {
     const fuel = getBuildingType(building.typeId)!.fuel!;
     const burning = (engine.getFuelBurnRemaining(building.id) ?? 0) > 0;
-    
+
     const fuelList = fuel.inputs.map((input) => resourceTypeLabel(input.resourceType)).join(', ');
 
     rows = (
       <>
-        <StatRow
-          icon={Zap}
-          label="Puissance"
-          value={`${burning ? fuel.powerKw : 0} kW`}
-          valueClass={burning ? 'text-ok' : 'text-ink-muted'}
-        />
-        {/* DESIGN.md: amber means "not enough". */}
-        <StatRow
-          icon={Flame}
-          label="Combustible"
-          value={burning ? 'En marche' : 'À court'}
-          valueClass={burning ? 'text-ink' : 'text-accent-warm'}
-        />
-        <StatRow icon={Activity} label="Consomme" value={`${fuelList} · ${formatRate(60 / fuel.burnSeconds)}`} />
+        <InspectorRow label="Puissance" value={`${burning ? fuel.powerKw : 0} kW`} tone={burning ? 'phosphor' : 'default'} muted={!burning} />
+        {/* Amber means "not enough". */}
+        <InspectorRow label="Combustible" value={burning ? 'En marche' : 'À court'} tone={burning ? 'default' : 'amber'} />
+        <InspectorRow label="Consomme" value={`${fuelList} · ${formatRate(60 / fuel.burnSeconds)}`} />
       </>
     );
   } else if (building.typeId === SOLAR_PANEL_BUILDING_TYPE_ID) {
     const production = getBuildingType(building.typeId)?.energy?.production ?? 0;
     const network = engine.getEnergyStatsForBuilding(building.id);
     const surplusValue = network !== null ? `${Math.round(network.surplusPower)} kW` : 'Réseau isolé';
-    const surplusClass =
-      network === null ? 'text-ink-muted' : network.surplusPower >= 0 ? 'text-ok' : 'text-error';
+    const surplusTone: InspectorTone = network === null ? 'default' : network.surplusPower >= 0 ? 'phosphor' : 'red';
     const demandValue = network !== null ? `${Math.round(network.demandedConsumption)} kW` : '0 kW';
 
     rows = (
       <>
-        <StatRow icon={Sun} label="Puissance nominale" value={`${production} kW`} />
-        <StatRow
-          icon={Zap}
+        <InspectorRow label="Puissance nominale" value={`${production} kW`} />
+        <InspectorRow
           label={network !== null && network.surplusPower < 0 ? 'Déficit réseau' : 'Surplus réseau'}
           value={surplusValue}
-          valueClass={surplusClass}
+          tone={surplusTone}
+          muted={network === null}
         />
-        <StatRow icon={Activity} label="Demande" value={demandValue} valueClass={network ? 'text-ink' : 'text-ink-muted'} />
+        <InspectorRow label="Demande" value={demandValue} muted={!network} />
       </>
     );
   }
@@ -183,18 +156,43 @@ export const BuildingStatsPanel = memo(function BuildingStatsPanel({ building, e
     const recipes = getRecipesForBuilding(buildingKind as 'converter' | 'synthesizer');
     const state = engine.getProcessorState(building.id);
     const activeRecipeId = state?.recipeId ?? null;
+    const activeRecipe = recipes.find((recipe) => recipe.id === activeRecipeId) ?? null;
     const logistics = engine.getProcessorLogisticsStatus(building.id);
-    const { label: powerLabel, className: powerClass } = powerStatus(engine, building.id);
+    const power = powerStatus(engine, building.id);
+    const machineStatus = readMachineStatus(engine, building.id);
+
+    const input = !activeRecipe
+      ? { value: '—', tone: 'default' as InspectorTone }
+      : logistics?.badInput
+        ? { value: 'Incompatible', tone: 'red' as InspectorTone }
+        : logistics?.missingInput
+          ? { value: 'Manquante', tone: 'amber' as InspectorTone }
+          : { value: 'Fournie', tone: 'default' as InspectorTone };
+    const output = !activeRecipe
+      ? { value: '—', tone: 'default' as InspectorTone }
+      : logistics?.blockedOutput
+        ? { value: 'Pleine', tone: 'amber' as InspectorTone }
+        : { value: 'Libre', tone: 'default' as InspectorTone };
 
     rows = (
       <>
-        <StatRow icon={Zap} label="Énergie" value={powerLabel} valueClass={powerClass} />
-        {logistics?.badInput ? (
-          <StatRow icon={Activity} label="Erreur" value="Entrée incompatible" valueClass="text-error" />
-        ) : null}
-        <div className="mt-1">
-          <span className="label text-ink-muted">Recette</span>
-          <div className="mt-1 grid grid-cols-3 gap-1">
+        {activeRecipe && (
+          <>
+            <ActiveRecipeRow recipe={activeRecipe} />
+            <ProgressBar
+              value={(state?.cycleProgress ?? 0) / activeRecipe.cycleSeconds}
+              label="Cycle"
+              segmented
+            />
+          </>
+        )}
+        <InspectorRow label="Entrée" value={input.value} tone={input.tone} />
+        <InspectorRow label="Sortie" value={output.value} tone={output.tone} />
+        <InspectorRow label="Énergie" value={power.label} tone={power.tone} />
+        <ProcessorStatus status={machineStatus} />
+        <div className="flex flex-col gap-2">
+          <Kicker>Recette</Kicker>
+          <div role="group" aria-label="Recettes" className="grid grid-cols-3 gap-2">
             {recipes.map((recipe) => (
               <RecipeCard
                 key={recipe.id}
@@ -217,57 +215,70 @@ export const BuildingStatsPanel = memo(function BuildingStatsPanel({ building, e
 
   if (!rows) return null;
 
-  return (
-    <div className="flex flex-col gap-1 pt-0.5">
-      <div className="h-px bg-border" />
-      {rows}
-    </div>
-  );
+  return <div className="flex flex-col gap-2">{rows}</div>;
 });
 
 /**
  * Power line of a consumer: a machine nothing is linked to reads "Non relié"
  * (link it), one on a network that cannot feed it "Non alimenté" (add power).
  */
-function powerStatus(engine: GameEngine, buildingId: number): { isPowered: boolean; label: string; className: string | undefined } {
+function powerStatus(engine: GameEngine, buildingId: number): { isPowered: boolean; label: string; tone: InspectorTone } {
   const powerState = engine.getBuildingPowerState(buildingId);
-  if (powerState === 'powered') return { isPowered: true, label: 'Alimenté', className: 'text-ok' };
-  if (powerState === 'neutral') return { isPowered: false, label: 'Non connecté', className: undefined };
+  if (powerState === 'powered') return { isPowered: true, label: 'Alimenté', tone: 'phosphor' };
+  if (powerState === 'neutral') return { isPowered: false, label: 'Non connecté', tone: 'default' };
   const linked = engine.getEnergyLinkedBuildings(buildingId).length > 0;
-  return { isPowered: false, label: linked ? 'Non alimenté' : 'Non relié', className: 'text-error' };
+  return { isPowered: false, label: linked ? 'Non alimenté' : 'Non relié', tone: 'red' };
 }
 
-function StatRow({
-  icon,
-  label,
-  value,
-  valueClass,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-  valueClass?: string;
-}) {
+/** What the machine is doing: the same reading as its light on the map. */
+function ProcessorStatus({ status }: { status: MachineStatus }) {
+  if (status.tag !== null) {
+    return <StatusChip tone={status.light === 'error' ? 'error' : 'warn'}>{status.tag}</StatusChip>;
+  }
+  if (status.light === 'waiting') return <StatusChip tone="warn">En attente d’entrée</StatusChip>;
+  if (status.light === 'ok') return <StatusChip tone="ok">En marche</StatusChip>;
+  return <StatusChip tone="off">Inactif</StatusChip>;
+}
+
+/** Inputs → output of the recipe in progress, with its output rate. */
+function ActiveRecipeRow({ recipe }: { recipe: Recipe }) {
+  const outputLabel = resourceTypeLabel(recipe.output.resourceType);
+  const perMinute = (60 / recipe.cycleSeconds) * recipe.output.amount;
   return (
-    <div className="flex items-center gap-1">
-      <Icon icon={icon} size={11} className="text-ink-muted" />
-      <span className="label text-ink-muted">{label}</span>
-      <span className={`ml-auto text-xs font-medium tabular-nums ${valueClass ?? 'text-ink'}`}>{value}</span>
+    <div
+      role="group"
+      aria-label={`Recette active : ${formatRecipeInputs(recipe)} vers ${outputLabel}`}
+      className="flex items-center gap-2 rounded-sm bg-console-raised px-2 py-2 shadow-raised"
+    >
+      {recipe.inputs.map((input) => (
+        <ResourceArt key={input.resourceType} resourceType={input.resourceType} />
+      ))}
+      <Icon icon={ArrowRight} size={14} className="text-ink-faint" aria-hidden="true" />
+      <ResourceArt resourceType={recipe.output.resourceType} />
+      <span className="min-w-0 truncate font-sans text-small font-semibold text-ink">{outputLabel}</span>
+      <Readout value={formatRate(perMinute)} size="small" className="ml-auto text-ink-muted" />
     </div>
+  );
+}
+
+function ResourceArt({ resourceType }: { resourceType: Recipe['output']['resourceType'] }) {
+  const sprite = getResourceSprite(resourceType);
+  return sprite ? (
+    <img src={sprite} alt="" className="size-6 shrink-0 object-contain" />
+  ) : (
+    <span aria-hidden="true" className="size-6 shrink-0" />
   );
 }
 
 function ResourceStockCard({ sprite, alt, count }: { sprite: string; alt: string; count: number }) {
   return (
-    <div className="rounded-sm border border-border bg-surface-2/60 px-1 py-1">
+    <Screen className="px-1 py-2">
       <div className="relative flex min-h-11 items-center justify-center">
-        <span className="absolute top-0 left-0 rounded-sm border border-border bg-surface px-1 text-[11px] tabular-nums text-ink">
-          {count}
-        </span>
-        <img src={sprite} className="h-8 w-8 object-contain" alt={alt} />
+        <Readout value={String(count)} size="small" className="absolute top-0 left-0 px-1" />
+        <img src={sprite} className="size-8 object-contain" alt={alt} />
       </div>
-      <div className="mt-1 text-center text-[11px] leading-tight text-ink">{alt}</div>
-    </div>
+      <div className="mt-1 text-center font-sans text-kicker leading-tight text-ink">{alt}</div>
+    </Screen>
   );
 }
 
@@ -297,26 +308,24 @@ function RecipeCard({
       aria-disabled={locked || undefined}
       title={lockHint ?? undefined}
       className={cn(
-        'rounded-sm border px-1 py-1 text-left transition-colors',
+        'rounded-sm px-1 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor',
         locked
-          ? 'cursor-not-allowed border-border bg-surface text-ink-muted'
+          ? 'cursor-not-allowed bg-console-raised text-ink-muted shadow-raised'
           : active
-            ? 'border-accent bg-accent/10 text-ink'
-            : 'border-border bg-surface-2/60 text-ink-muted hover:bg-surface-2',
+            ? 'cursor-pointer bg-screen text-ink shadow-[inset_0_0_0_2px_var(--color-phosphor)]'
+            : 'cursor-pointer bg-console-raised text-ink-muted shadow-raised hover:bg-line',
       )}
     >
       <div className={cn('relative flex min-h-11 items-center justify-center', locked && 'opacity-30 grayscale')}>
-        <span className="absolute top-0 left-0 rounded-sm border border-border bg-surface px-1 text-[11px] tabular-nums text-ink">
-          {recipe.output.amount}x
-        </span>
+        <Readout value={`${recipe.output.amount}x`} size="small" className="absolute top-0 left-0 px-1" />
         {sprite ? (
-          <img src={sprite} className="h-8 w-8 object-contain" alt={outputLabel} />
+          <img src={sprite} className="size-8 object-contain" alt={outputLabel} />
         ) : (
-          <div aria-hidden="true" className="h-8 w-8" />
+          <div aria-hidden="true" className="size-8" />
         )}
       </div>
-      <div className="mt-1 text-center text-[11px] leading-tight text-ink">{outputLabel}</div>
-      <div className="mt-1 text-[11px] leading-snug text-ink-muted">
+      <div className="mt-1 text-center font-sans text-kicker leading-tight text-ink">{outputLabel}</div>
+      <div className="mt-1 font-sans text-kicker leading-snug text-ink-muted">
         {locked ? (
           <span className="flex items-start gap-1">
             <Icon icon={Lock} size={10} className="mt-px" aria-hidden="true" />
