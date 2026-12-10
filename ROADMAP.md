@@ -1,6 +1,6 @@
 # Whitepod — Roadmap to 1.0
 
-**Status:** draft for team review · **Drafted:** 2026-11-20 · **Current version:** 0.0.0.2
+**Status:** 0.1 and 0.2 built on `main`, team playtest pending (#96) · **Drafted:** 2026-11-20 · **Updated:** 2026-12-10
 
 The goal of 1.0 is a game that is **playable, fun and hard to put down**: a full campaign with a clear ending, built on top of the simulation we already have.
 
@@ -8,25 +8,26 @@ The goal of 1.0 is a game that is **playable, fun and hard to put down**: a full
 
 ## 1. Where we are
 
-The simulation is solid. The game around it does not exist yet.
+*Updated 2026-12-10.* Chapters 1–3 are playable as a campaign. The code of 0.1 and 0.2 is on `main`; neither phase is closed yet, because their exit criteria are checked by the team playtest in #96.
 
-**Already in place**
+**In place**
 
-- 256×256 seeded map, fog of war, watchtower reveal.
-- Extractors, auto-routed belts with flow resolution, mergers, storage.
-- Energy network: solar, batteries, day/night cycle, power states.
-- Converter (4 recipes) and synthesizer (5 recipes), 12 resources over 2 tiers.
-- Local persistence, exact offline catch-up (8 h cap), music and SFX, bots, scenario generators, CI.
-- A strong visual direction (`DESIGN.md`, "Mission Console").
+- 256×256 seeded map, fog of war, watchtower reveal, basalt ridges that block buildings and belts (#112).
+- Campaign: lander hub with a starting kit, construction paid from the global stock, 9 milestones over chapters 1–3, unlocks, goal card under the minimap, start screen (0.1: #73–#85; chapter 3: #106).
+- Constraints: belt throughput cap and fast belt (#97, #98), finite deposits with rich veins in the fog (#100), 240 s day/night cycle with fuel cell night power (#102, #103).
+- Buildings: extractor and extractor mk2, belts and fast belts, merger, splitter, storage, solar panel, battery, fuel cell, watchtower, converter, synthesizer.
+- Converter (5 recipes) and synthesizer (5 recipes), 13 resources over 3 tiers; nitrogen and carbon come out of regolith (#105).
+- Local persistence with progression state, exact offline catch-up (8 h cap), music and SFX, bots that play with costs and unlocks, scenario generators, CI.
+- Scripted player on 4 seeds (`tests/balance`): first milestone 0:32, end of chapter 1 ~6:25, end of chapter 2 ~18:40, end of chapter 3 ~50:20, about half the human targets.
+- Mission Console UI on one design system (`DESIGN.md`, #113), top-down grid-aligned art (#112), wheel zoom and drag pan (#115).
 
-**Missing for it to be a game**
+**Missing before 1.0**
 
-- Building is free: `placeBuilding` never charges any resource.
-- Deposits are infinite: `resourceAmount` is set to 100 but never decremented.
-- Resources have no use: stocks grow for nothing, ceramic plates (top of the tree) feed nothing.
-- No goal, no unlocks, no ending: everything is available from second one.
-- No onboarding: a new player does not know what to do.
-- Belts have no throughput cap, so layout never becomes a puzzle.
+- Team playtest of chapters 1–3 and its debrief (#96), which closes 0.1 and 0.2.
+- Onboarding: a new player still does not know what to do (0.3).
+- Overlays, undo / move / copy, production stats (0.3).
+- Milestone celebration, machine animations, audio pass (0.4).
+- Tier-3 materials, chapters 4–5, Habitat Dome and the ending (0.5).
 
 ---
 
@@ -78,6 +79,8 @@ Each phase ends with a **playtest among the team** and a short written debrief. 
 
 > Exit criterion: a new player can play 30–45 min of chapters 1–2 with costs and goals, and wants to keep going.
 
+*Built on `main` (#73–#85). Exit criterion checked by the combined playtest in #96.*
+
 - **Hub building** placed at game start (lander), pre-revealed area, inputs on all sides.
 - **Starting kit**: initial stock in the hub, enough for a first extraction line.
 - **Construction costs** for every building, paid from stock; cost shown in the picker and on placement preview; placement refused with a clear reason when unaffordable.
@@ -85,12 +88,14 @@ Each phase ends with a **playtest among the team** and a short written debrief. 
 - **Unlock system**: buildings and recipes locked until their milestone.
 - **"Next goal" panel** in the HUD with progress.
 - **New game flow**: start screen (new game / continue), seed choice.
-- Save format bump with progression state (pre-1.0: old saves may be reset).
+- Progression state saved with the world (#84). The world format stayed at version 3: the new fields are optional, so older saves still load.
 - Chapters 1–2 content using existing buildings and recipes.
 
 ### 0.2 — Progression and constraints
 
 > Exit criterion: chapters 1–3 playable end to end (~2 h), constraints felt but never blocking.
+
+*Built on `main` (#97–#106). Exit criterion checked by the team playtest in #96.*
 
 - **Belt throughput cap**, fast belt unlock.
 - **Finite deposits** with much larger amounts, richer veins hidden in the fog to reward exploration.
@@ -110,6 +115,8 @@ Each phase ends with a **playtest among the team** and a short written debrief. 
 - **QoL essentials of the genre**: undo, move building, copy/paste with rotation, area delete, pipette.
 - **Production stats**: rates over time per resource.
 
+*Already done ahead of the phase:* status lights and tags on machines and in the inspector (no power, wrong input, output blocked, deposit depleted; #113) cover part of the diagnostics; buildings are placed in series until Escape (#110); every wheel zooms and the left button drags the map (#115); a belt click anywhere on a building picks its best free port (#116).
+
 ### 0.4 — Game feel
 
 > Exit criterion: playtesters describe completing a milestone as "satisfying".
@@ -119,6 +126,8 @@ Each phase ends with a **playtest among the team** and a short written debrief. 
 - Audio pass: per-building loops, milestone stingers, music intensity by chapter.
 - Sprites for every new building, faithful to `DESIGN.md`.
 - Offline summary tied to goals ("while you were away: milestone 80 %").
+
+*Already done ahead of the phase:* every current building and resource has a top-down, grid-aligned sprite (#112), including the splitter, fuel cell and carbon; the extractor mk2 still reuses the extractor sprite.
 
 ### 0.5 — Full campaign
 
@@ -138,6 +147,8 @@ Each phase ends with a **playtest among the team** and a short written debrief. 
 - Save robustness: versioned migrations, several save slots, export/import.
 - Medium and complex generator routing is covered by seeded regressions across mirrored layouts and viewport sizes.
 
+*Already done ahead of the phase:* main-thread frame time on a 1 765-building sandbox cut from 29.8 ms to 1.9 ms when panning at minimum zoom (#109, #111); GPU time at ≈ 2 000 buildings is still to measure. The playtest audit (#108) fixed the building-id overflow after 65 535 placements and a save erased on "Continuer".
+
 ### 1.0 — Release
 
 > Exit criterion: external playtesters finish the campaign and would recommend it.
@@ -146,6 +157,8 @@ Each phase ends with a **playtest among the team** and a short written debrief. 
 - Settings: audio, controls, accessibility (colour-safe overlays, UI scale).
 - Credits, versioning, changelog.
 - Release target to decide (web build, itch.io, desktop wrapper).
+
+*Already done ahead of the phase:* UI scale from 80 % to 130 % (#113) and a trackpad option, "Deux doigts déplacent" (#115).
 
 ---
 
